@@ -86,7 +86,6 @@ export function RegisterDocumentDialog({
       <section className="panel register-dialog" role="dialog" aria-modal="true">
         <div className="panel-heading">
           <div>
-            <p className="section-label">登记文档</p>
             <h2>已有 RAG 文档</h2>
           </div>
           <Button type="button" variant="ghost" onClick={onClose}>

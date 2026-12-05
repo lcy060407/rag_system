@@ -85,7 +85,6 @@ export function WrongBookPage() {
       <section className="study-main">
         <div className="study-page-heading">
           <div>
-            <p className="section-label">错题本</p>
             <h2>错题记录</h2>
             <p>所有提交后答错的题目都会保存在这里，并作为后续相关出题的引用材料。</p>
           </div>
@@ -135,7 +134,6 @@ export function WrongBookPage() {
 
       <aside className="study-side" aria-label="错题统计">
         <section className="panel">
-          <p className="section-label">记录</p>
           <h2>错题统计</h2>
           <dl className="study-stat-list">
             <div>

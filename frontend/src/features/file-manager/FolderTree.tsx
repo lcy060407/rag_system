@@ -52,7 +52,6 @@ export function FolderTree({
     <aside className="panel library-sidebar">
       <div className="panel-heading">
         <div>
-          <p className="section-label">文件夹</p>
           <h2>资料库</h2>
         </div>
       </div>

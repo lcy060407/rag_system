@@ -40,7 +40,6 @@ export function AbilityRadar() {
     <section className="panel" style={{ padding: "16px" }}>
       <div className="panel-heading">
         <div>
-          <p className="section-label">学习诊断</p>
           <h2>能力雷达</h2>
         </div>
       </div>

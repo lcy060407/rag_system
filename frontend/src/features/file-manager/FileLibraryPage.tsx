@@ -175,7 +175,6 @@ export function FileLibraryPage() {
       <main className="panel library-main">
         <div className="panel-heading library-main-heading">
           <div>
-            <p className="section-label">文件</p>
             <h2>托管文档</h2>
           </div>
           <div className="library-actions">

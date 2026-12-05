@@ -239,7 +239,6 @@ export function MemoryReviewPanel() {
     <section className="panel memory-review-panel">
       <div className="panel-heading">
         <div>
-          <p className="section-label">学习记忆</p>
           <h2>审核候选记忆</h2>
         </div>
         <Button type="button" variant="ghost" onClick={scrollToMemoryHistory}>
@@ -476,9 +475,8 @@ function MemorySourceDetailDialog({
       >
         <header className="memory-detail-header">
           <div>
-            <p className="section-label">{sourceTypeLabel(source.source_type)}</p>
             <h3>{sourceTitle(source)}</h3>
-            <span>{sourceMeta(source)}</span>
+            <span>{sourceTypeLabel(source.source_type)} · {sourceMeta(source)}</span>
           </div>
           <Button type="button" variant="ghost" onClick={onClose}>
             关闭

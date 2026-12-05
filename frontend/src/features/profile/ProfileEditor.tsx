@@ -179,7 +179,6 @@ export function ProfileEditor() {
       <form className="panel profile-editor" onSubmit={saveProfile}>
         <div className="panel-heading">
           <div>
-            <p className="section-label">用户画像</p>
             <h2>学习偏好</h2>
           </div>
           <Button type="submit" variant="primary" disabled={isSaving}>

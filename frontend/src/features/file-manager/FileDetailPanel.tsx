@@ -89,7 +89,6 @@ export function FileDetailPanel({
     <aside className="panel library-detail">
       <div className="panel-heading">
         <div>
-          <p className="section-label">文件详情</p>
           <h2>编辑元数据</h2>
         </div>
       </div>

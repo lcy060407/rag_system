@@ -202,7 +202,6 @@ export function QuizPracticePage() {
       <section className="study-main">
         <div className="study-page-heading">
           <div>
-            <p className="section-label">一键出题</p>
             <h2>做题练习</h2>
             <p>{contextText(conversation)}</p>
           </div>
@@ -370,7 +369,6 @@ export function QuizPracticePage() {
 
       <aside className="study-side" aria-label="小测记录说明">
         <section className="panel">
-          <p className="section-label">记录引用</p>
           <h2>学习闭环</h2>
           <dl className="study-stat-list">
             <div>

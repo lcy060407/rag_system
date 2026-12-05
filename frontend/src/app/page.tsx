@@ -3,20 +3,17 @@
 import { useEffect, useState } from "react";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { ConversationHistoryPanel } from "@/components/conversation/ConversationHistoryPanel";
-import { DocumentList } from "@/components/document/DocumentList";
-import { UploadDropzone } from "@/components/document/UploadDropzone";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button } from "@/components/ui/Button";
 import { profileApi } from "@/features/profile/api";
 import { QuizPanel } from "@/features/quiz/QuizPanel";
 import { useChat } from "@/hooks/useChat";
 import { useConversations } from "@/hooks/useConversations";
 import { useDocuments } from "@/hooks/useDocuments";
-import { useUpload } from "@/hooks/useUpload";
 import { api } from "@/lib/api";
+import { getBoundDocumentIssue } from "@/lib/conversationDocuments";
 import type { ProfileFeedbackRequest } from "@/features/profile/types";
-import type { ApiHealth, RAGStatusResponse } from "@/types/api";
-import type { AnswerLevel, ChatMode, Conversation } from "@/types/chat";
+import type { ApiHealth } from "@/types/api";
+import type { AnswerLevel, ChatMode } from "@/types/chat";
 import type { DocumentSummary, SourceItem } from "@/types/document";
 
 type CitationTarget = {
@@ -33,18 +30,8 @@ export default function Home() {
     appendMessage: conversations.appendMessage,
     updateMessage: conversations.updateMessage,
   });
-  const upload = useUpload((document) => {
-    void documents.refresh();
-    documents.setSelectedId(document.id);
-  });
   const [health, setHealth] = useState<ApiHealth | null>(null);
-  const [ragStatus, setRagStatus] = useState<RAGStatusResponse | null>(null);
-  const [customAgentsMd, setCustomAgentsMd] = useState("");
-  const [isSavingCustomAgents, setIsSavingCustomAgents] = useState(false);
-  const [customAgentsError, setCustomAgentsError] = useState("");
-  const [customAgentsNotice, setCustomAgentsNotice] = useState("");
   const [healthError, setHealthError] = useState("");
-  const [documentSelectionError, setDocumentSelectionError] = useState("");
   const [citationTarget, setCitationTarget] = useState<CitationTarget | null>(null);
   const selectedDocumentIds = conversations.activeConversation?.documentIds || [];
   const selectedConversationDocuments = selectedDocumentIds
@@ -74,26 +61,6 @@ export default function Home() {
       });
   }, []);
 
-  useEffect(() => {
-    api
-      .ragStatus()
-      .then(setRagStatus)
-      .catch(() => setRagStatus(null));
-  }, []);
-
-  useEffect(() => {
-    profileApi
-      .get()
-      .then((profile) => {
-        setCustomAgentsMd(profile.agents_md || "");
-      })
-      .catch((error: unknown) => {
-        setCustomAgentsError(
-          error instanceof Error ? error.message : "自定义提示词加载失败",
-        );
-      });
-  }, []);
-
   const runtimeStatus = (
     <>
       <span className={health?.ok ? "runtime-dot ready" : "runtime-dot"} />
@@ -112,7 +79,6 @@ export default function Home() {
       : documents.selectedDocument?.status === "ready_for_chat"
         ? [documents.selectedDocument]
         : [];
-    setDocumentSelectionError("");
     conversations.createConversation(defaultDocuments.slice(0, 3));
   }
 
@@ -147,26 +113,6 @@ export default function Home() {
     });
   }
 
-  async function saveCustomAgents() {
-    setIsSavingCustomAgents(true);
-    setCustomAgentsError("");
-    setCustomAgentsNotice("");
-    try {
-      const savedProfile = await profileApi.patch({
-        default_depth: "custom",
-        agents_md: customAgentsMd,
-      });
-      setCustomAgentsMd(savedProfile.agents_md || "");
-      setCustomAgentsNotice("自定义提示词已保存。");
-    } catch (nextError) {
-      setCustomAgentsError(
-        nextError instanceof Error ? nextError.message : "自定义提示词保存失败",
-      );
-    } finally {
-      setIsSavingCustomAgents(false);
-    }
-  }
-
   async function sendMessageFeedback(
     messageId: string,
     feedback: Omit<ProfileFeedbackRequest, "conversation_id" | "message_id">,
@@ -199,89 +145,9 @@ export default function Home() {
     }
   }
 
-  function toggleConversationDocument(document: DocumentSummary, selected: boolean) {
-    const conversation = conversations.activeConversation;
-    setDocumentSelectionError("");
-    documents.setSelectedId(document.id);
-
-    if (!conversation) {
-      if (selected) {
-        conversations.createConversation([document]);
-      }
-      return;
-    }
-
-    const nextDocumentIds = selected
-      ? [...conversation.documentIds, document.id]
-      : conversation.documentIds.filter((documentId) => documentId !== document.id);
-    const uniqueDocumentIds = Array.from(new Set(nextDocumentIds));
-    if (uniqueDocumentIds.length > 3) {
-      setDocumentSelectionError("最多选择 3 个文档。");
-      return;
-    }
-
-    const nextDocuments = uniqueDocumentIds
-      .map((documentId) =>
-        documents.documents.find((currentDocument) => currentDocument.id === documentId),
-      )
-      .filter((currentDocument): currentDocument is DocumentSummary =>
-        Boolean(currentDocument),
-      );
-    conversations.setConversationDocuments(conversation.id, nextDocuments);
-  }
-
   return (
     <AppShell status={runtimeStatus}>
       <div className="workspace-grid">
-        <aside className="left-rail" aria-label="文档工作区">
-          <UploadDropzone
-            disabled={upload.isUploading}
-            onUpload={(file) => void upload.upload(file)}
-          />
-          {upload.error ? <p className="error-text">{upload.error}</p> : null}
-          {documents.error ? <p className="error-text">{documents.error}</p> : null}
-          {documents.processNotice ? (
-            <p className="warning-text">{documents.processNotice}</p>
-          ) : null}
-          {documentSelectionError ? (
-            <p className="error-text">{documentSelectionError}</p>
-          ) : null}
-
-          <section className="panel documents-panel">
-            <div className="panel-heading">
-              <div>
-                <p className="section-label">文档</p>
-                <h2>文档队列</h2>
-              </div>
-              <Button type="button" variant="ghost" onClick={() => void documents.refresh()}>
-                刷新
-              </Button>
-            </div>
-            <div className="documents-scroll">
-              <DocumentList
-                documents={documents.documents}
-                focusedId={documents.selectedId}
-                selectedIds={selectedDocumentIds}
-                isLoading={documents.isLoading}
-                onFocus={documents.setSelectedId}
-                onToggle={toggleConversationDocument}
-              />
-            </div>
-          </section>
-
-          <section className="panel actions-panel">
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!documents.selectedId || documents.isProcessing}
-              onClick={() => void documents.processSelected()}
-            >
-              {documents.isProcessing ? "解析中..." : "解析 / 更新知识库"}
-            </Button>
-
-          </section>
-        </aside>
-
         <section className="main-column" aria-label="问答工作区">
           <ChatPanel
             conversation={conversations.activeConversation}
@@ -293,55 +159,12 @@ export default function Home() {
             isProcessing={documents.isProcessing}
             isWarmingUp={selectedDocumentIds.includes(documents.warmingDocumentId)}
             warmupError={documents.warmupError}
-            ragRetrievalStatus={ragStatus?.retrieval}
-            customAgentsMd={customAgentsMd}
-            isSavingCustomAgents={isSavingCustomAgents}
-            customAgentsError={customAgentsError}
-            customAgentsNotice={customAgentsNotice}
             onAsk={ask}
             onClearHistory={() => {
               if (conversations.activeConversation) {
                 conversations.clearConversationMessages(conversations.activeConversation.id);
               }
             }}
-            onLevelChange={(level) => {
-              if (conversations.activeConversation) {
-                conversations.setConversationLevel(
-                  conversations.activeConversation.id,
-                  level,
-                );
-              }
-            }}
-            onChatModeChange={(chatMode) => {
-              if (conversations.activeConversation) {
-                conversations.setConversationChatMode(
-                  conversations.activeConversation.id,
-                  chatMode,
-                );
-              }
-            }}
-            onUseProfileChange={(useProfile) => {
-              if (conversations.activeConversation) {
-                conversations.setConversationUseProfile(
-                  conversations.activeConversation.id,
-                  useProfile,
-                );
-              }
-            }}
-            onUseMemoryChange={(useMemory) => {
-              if (conversations.activeConversation) {
-                conversations.setConversationUseMemory(
-                  conversations.activeConversation.id,
-                  useMemory,
-                );
-              }
-            }}
-            onCustomAgentsChange={(value) => {
-              setCustomAgentsMd(value);
-              setCustomAgentsError("");
-              setCustomAgentsNotice("");
-            }}
-            onSaveCustomAgents={saveCustomAgents}
             onMessageFeedback={sendMessageFeedback}
             onSourceSelect={selectCitationSource}
           />
@@ -382,39 +205,4 @@ function pageRangeLabel(page: number, pageEnd: number | null) {
     return ` · 第 ${page}-${pageEnd} 页`;
   }
   return ` · 第 ${page} 页`;
-}
-
-function getBoundDocumentIssue(
-  conversation: Conversation | null,
-  documents: DocumentSummary[],
-) {
-  if (!conversation || conversation.documentIds.length === 0) return "";
-  if (conversation.documentIds.length > 3) return "最多选择 3 个文档。";
-
-  const missingDocuments: string[] = [];
-  const notReadyDocuments: string[] = [];
-
-  conversation.documentIds.forEach((documentId, index) => {
-    const document = documents.find((item) => item.id === documentId);
-    if (!document) {
-      missingDocuments.push(conversation.documentNames[index] || documentId);
-      return;
-    }
-    if (document.status !== "ready_for_chat") {
-      notReadyDocuments.push(document.name);
-    }
-  });
-
-  if (missingDocuments.length) {
-    return `当前对话绑定的文档不存在：${formatDocumentNames(missingDocuments)}`;
-  }
-  if (notReadyDocuments.length) {
-    return `当前对话绑定的文档未就绪：${formatDocumentNames(notReadyDocuments)}`;
-  }
-  return "";
-}
-
-function formatDocumentNames(names: string[]) {
-  const visibleNames = names.slice(0, 2).join("、");
-  return names.length > 2 ? `${visibleNames} 等 ${names.length} 个` : visibleNames;
 }

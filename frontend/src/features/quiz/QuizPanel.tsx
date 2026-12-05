@@ -14,7 +14,6 @@ export function QuizPanel({ conversation }: QuizPanelProps) {
     <section className="quiz-panel" aria-label="小测验">
       <div className="quiz-panel-heading">
         <div>
-          <span className="control-label">学习闭环</span>
           <h3>三题小测验</h3>
         </div>
         <span className="quiz-count-badge">3 题</span>

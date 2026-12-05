@@ -21,7 +21,6 @@ export function ProfilePromptPreview({
     <section className="panel profile-preview">
       <div className="panel-heading">
         <div>
-          <p className="section-label">提示词预览</p>
           <h2>个性化上下文</h2>
         </div>
       </div>
