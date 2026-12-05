@@ -91,6 +91,13 @@ const retrievalModes: {
 
 const EMPTY_MESSAGES: ChatMessage[] = [];
 
+const SUGGESTION_PROMPTS = [
+  "总结这篇文档的知识框架",
+  "用通俗的语言解释一个核心概念",
+  "出几道练习题检验我的理解",
+  "文档里有哪些必须掌握的公式",
+];
+
 export function ChatPanel({
   conversation,
   selectedDocumentIds,
@@ -424,9 +431,38 @@ export function ChatPanel({
       </header>
 
       <div className="message-list" ref={messageListRef}>
-        {!conversation ? <p className="empty-state">请先新建对话。</p> : null}
-        {conversation && messages.length === 0 ? (
-          <p className="empty-state">当前对话还没有消息。</p>
+        {messages.length === 0 ? (
+          <div className="chat-hero">
+            <span className="brand-seal" aria-hidden="true">
+              问学
+            </span>
+            <h2>问学助教，为你答疑解惑</h2>
+            <p>
+              {conversation
+                ? "基于你选择的课程文档，用你自己的节奏提问、小测、整理错题。"
+                : "请先在右侧新建一个对话，再开始基于文档提问。"}
+            </p>
+            {conversation ? (
+              <div className="chat-suggestions">
+                {SUGGESTION_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    className="chat-suggestion-chip"
+                    disabled={!canAsk || isAsking}
+                    onClick={() => {
+                      setQuestion(prompt);
+                      window.requestAnimationFrame(() =>
+                        textareaRef.current?.focus(),
+                      );
+                    }}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : null}
         {conversation && isWarmingUp ? (
           <p className="chat-status">正在预热知识库...</p>

@@ -220,7 +220,7 @@ export function QuizPracticePage() {
         {notice ? <p className="chat-status">{notice}</p> : null}
 
         <div className="quiz-practice-toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-          <span style={{ fontSize: 13, color: "#5b6b63" }}>题型：</span>
+          <span style={{ fontSize: 13, color: "var(--muted)" }}>题型：</span>
           {ALL_TYPES.map((type) => {
             const active = selectedTypes.includes(type);
             return (
@@ -233,9 +233,9 @@ export function QuizPracticePage() {
                   borderRadius: 999,
                   fontSize: 13,
                   cursor: "pointer",
-                  border: active ? "1px solid #2f5d50" : "1px solid #cfd8d3",
-                  background: active ? "#2f5d50" : "#ffffff",
-                  color: active ? "#ffffff" : "#33413a",
+                  border: active ? "1px solid var(--accent)" : "1px solid var(--line-strong, #c9c4b8)",
+                  background: active ? "var(--accent)" : "var(--surface)",
+                  color: active ? "#ffffff" : "var(--muted)",
                 }}
               >
                 {QUIZ_TYPE_LABELS[type]}
@@ -248,7 +248,7 @@ export function QuizPracticePage() {
             style={{
               padding: "4px 10px",
               borderRadius: 8,
-              border: "1px solid #cfd8d3",
+              border: "1px solid var(--line-strong, #c9c4b8)",
               fontSize: 13,
             }}
           >
@@ -264,7 +264,7 @@ export function QuizPracticePage() {
             style={{
               padding: "4px 10px",
               borderRadius: 8,
-              border: "1px solid #cfd8d3",
+              border: "1px solid var(--line-strong, #c9c4b8)",
               fontSize: 13,
             }}
           >

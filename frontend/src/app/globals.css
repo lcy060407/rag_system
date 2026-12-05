@@ -1,15 +1,22 @@
 :root {
-  --background: #f5f3ee;
-  --surface: #fffdf8;
-  --surface-strong: #f0ede4;
-  --text: #1c1c1a;
-  --muted: #6d6a62;
-  --line: #d8d2c5;
-  --accent: #146b5f;
-  --accent-strong: #0d5148;
-  --accent-soft: #dcebe7;
+  --background: #f3f1ea;
+  --surface: #fffefa;
+  --surface-strong: #eae7dc;
+  --text: #1d2333;
+  --muted: #5b6272;
+  --line: #d8d4c6;
+  --line-strong: #c9c4b8;
+  --accent: #253e8c;
+  --accent-strong: #1a2d68;
+  --accent-soft: #e2e7f6;
   --danger: #a13a2f;
-  --shadow: 0 16px 40px rgba(36, 31, 24, 0.08);
+  --seal: #b23c22;
+  --ink-900: #131a30;
+  --ink-800: #1a2342;
+  --ink-700: #232f56;
+  --shadow: 0 16px 40px rgba(29, 35, 51, 0.08);
+  --font-display: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", serif;
+  --font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
 }
 
 * {
@@ -27,14 +34,10 @@ body {
   height: 100%;
   overflow: hidden;
   background:
-    linear-gradient(180deg, rgba(20, 107, 95, 0.08), transparent 260px),
+    linear-gradient(180deg, rgba(37, 62, 140, 0.07), transparent 280px),
     var(--background);
   color: var(--text);
-  font-family:
-    Arial,
-    "Microsoft YaHei",
-    "PingFang SC",
-    sans-serif;
+  font-family: var(--font-body);
 }
 
 button,
@@ -371,7 +374,7 @@ input:focus-visible,
 select:focus-visible,
 .segmented-control button:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid rgba(20, 107, 95, 0.28);
+  outline: 3px solid rgba(37, 62, 140, 0.28);
   outline-offset: 2px;
 }
 
@@ -429,7 +432,7 @@ textarea:focus-visible {
 }
 
 .document-row.focused {
-  box-shadow: inset 0 0 0 2px rgba(20, 107, 95, 0.24);
+  box-shadow: inset 0 0 0 2px rgba(37, 62, 140, 0.24);
 }
 
 .document-checkbox {
@@ -473,7 +476,7 @@ textarea:focus-visible {
 }
 
 .status-ready_for_chat {
-  border-color: rgba(20, 107, 95, 0.3);
+  border-color: rgba(37, 62, 140, 0.3);
   color: var(--accent-strong);
 }
 
@@ -585,10 +588,10 @@ textarea:focus-visible {
   gap: 12px;
   width: 100%;
   min-width: 0;
-  border: 1px solid rgba(20, 107, 95, 0.18);
+  border: 1px solid rgba(37, 62, 140, 0.18);
   border-radius: 8px;
   background:
-    linear-gradient(180deg, rgba(220, 235, 231, 0.55), rgba(255, 253, 248, 0.96) 72%),
+    linear-gradient(180deg, rgba(226, 231, 246, 0.55), rgba(255, 253, 248, 0.96) 72%),
     var(--surface);
   box-shadow: var(--shadow);
   padding: 14px;
@@ -614,9 +617,9 @@ textarea:focus-visible {
 }
 
 .depth-current {
-  border: 1px solid rgba(20, 107, 95, 0.2);
+  border: 1px solid rgba(37, 62, 140, 0.2);
   border-radius: 999px;
-  background: rgba(20, 107, 95, 0.08);
+  background: rgba(37, 62, 140, 0.08);
   color: var(--accent-strong);
   padding: 3px 8px;
   font-size: 12px;
@@ -646,7 +649,7 @@ textarea:focus-visible {
   gap: 10px;
   width: 100%;
   min-height: 48px;
-  border: 1px solid rgba(20, 107, 95, 0.22);
+  border: 1px solid rgba(37, 62, 140, 0.22);
   border-radius: 8px;
   background:
     linear-gradient(180deg, rgba(255, 253, 248, 0.98), rgba(240, 237, 228, 0.78));
@@ -660,8 +663,8 @@ textarea:focus-visible {
 }
 
 .answer-depth-button:hover:not(:disabled) {
-  border-color: rgba(20, 107, 95, 0.44);
-  background: rgba(220, 235, 231, 0.54);
+  border-color: rgba(37, 62, 140, 0.44);
+  background: rgba(226, 231, 246, 0.54);
   transform: translateY(-1px);
 }
 
@@ -693,7 +696,7 @@ textarea:focus-visible {
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
-  border: 1px solid rgba(20, 107, 95, 0.2);
+  border: 1px solid rgba(37, 62, 140, 0.2);
   border-radius: 50%;
   background: var(--surface);
   color: var(--accent-strong);
@@ -709,7 +712,7 @@ textarea:focus-visible {
   width: 100%;
   min-width: 180px;
   overflow: hidden;
-  border: 1px solid rgba(20, 107, 95, 0.24);
+  border: 1px solid rgba(37, 62, 140, 0.24);
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 16px 42px rgba(36, 31, 24, 0.16);
@@ -732,7 +735,7 @@ textarea:focus-visible {
 
 .answer-depth-menu button:hover,
 .answer-depth-menu button.active {
-  background: rgba(20, 107, 95, 0.09);
+  background: rgba(37, 62, 140, 0.09);
   color: var(--accent-strong);
 }
 
@@ -751,9 +754,9 @@ textarea:focus-visible {
 }
 
 .personalization-state {
-  border: 1px solid rgba(20, 107, 95, 0.22);
+  border: 1px solid rgba(37, 62, 140, 0.22);
   border-radius: 999px;
-  background: rgba(20, 107, 95, 0.08);
+  background: rgba(37, 62, 140, 0.08);
   color: var(--accent-strong);
   padding: 3px 8px;
   font-size: 11px;
@@ -787,12 +790,12 @@ textarea:focus-visible {
 
 .toggle-pill:hover:not(:disabled),
 .toggle-pill:focus-visible {
-  border-color: rgba(20, 107, 95, 0.35);
+  border-color: rgba(37, 62, 140, 0.35);
 }
 
 .toggle-pill.active {
-  border-color: rgba(20, 107, 95, 0.45);
-  background: rgba(20, 107, 95, 0.1);
+  border-color: rgba(37, 62, 140, 0.45);
+  background: rgba(37, 62, 140, 0.1);
 }
 
 .toggle-pill:disabled {
@@ -964,7 +967,7 @@ textarea:focus-visible {
 
 .quiz-panel-heading {
   align-items: center;
-  border-bottom: 1px solid rgba(20, 107, 95, 0.14);
+  border-bottom: 1px solid rgba(37, 62, 140, 0.14);
   padding-bottom: 8px;
 }
 
@@ -975,7 +978,7 @@ textarea:focus-visible {
 }
 
 .quiz-count-badge {
-  border: 1px solid rgba(20, 107, 95, 0.26);
+  border: 1px solid rgba(37, 62, 140, 0.26);
   border-radius: 999px;
   background: rgba(255, 253, 248, 0.84);
   color: var(--accent-strong);
@@ -1013,7 +1016,7 @@ textarea:focus-visible {
 }
 
 .quiz-hint {
-  border-left: 3px solid rgba(20, 107, 95, 0.34);
+  border-left: 3px solid rgba(37, 62, 140, 0.34);
   border-radius: 6px;
   background: rgba(255, 253, 248, 0.72);
   padding: 8px 10px;
@@ -1034,7 +1037,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1px solid rgba(20, 107, 95, 0.16);
+  border: 1px solid rgba(37, 62, 140, 0.16);
   border-radius: 8px;
   background: rgba(255, 253, 248, 0.78);
   padding: 8px 10px;
@@ -1058,7 +1061,7 @@ textarea:focus-visible {
 .quiz-question {
   display: grid;
   gap: 8px;
-  border: 1px solid rgba(20, 107, 95, 0.14);
+  border: 1px solid rgba(37, 62, 140, 0.14);
   border-radius: 8px;
   background: rgba(255, 253, 248, 0.78);
   padding: 10px;
@@ -1066,9 +1069,9 @@ textarea:focus-visible {
 
 .quiz-question-saved {
   width: fit-content;
-  border: 1px solid rgba(20, 107, 95, 0.28);
+  border: 1px solid rgba(37, 62, 140, 0.28);
   border-radius: 999px;
-  background: rgba(20, 107, 95, 0.1);
+  background: rgba(37, 62, 140, 0.1);
   color: var(--accent-strong);
   padding: 4px 9px;
   font-size: 12px;
@@ -1112,8 +1115,8 @@ textarea:focus-visible {
 
 .quiz-choice:hover:not(:disabled),
 .quiz-choice.selected {
-  border-color: rgba(20, 107, 95, 0.45);
-  background: rgba(20, 107, 95, 0.08);
+  border-color: rgba(37, 62, 140, 0.45);
+  background: rgba(37, 62, 140, 0.08);
 }
 
 .quiz-choice.correct {
@@ -1266,7 +1269,7 @@ textarea:focus-visible {
 }
 
 .wrong-book-actions button:hover {
-  border-color: rgba(20, 107, 95, 0.35);
+  border-color: rgba(37, 62, 140, 0.35);
   color: var(--accent-strong);
 }
 
@@ -1336,9 +1339,9 @@ textarea:focus-visible {
 
 .quiz-practice-toolbar {
   justify-content: space-between;
-  border: 1px solid rgba(20, 107, 95, 0.16);
+  border: 1px solid rgba(37, 62, 140, 0.16);
   border-radius: 8px;
-  background: rgba(220, 235, 231, 0.42);
+  background: rgba(226, 231, 246, 0.42);
   padding: 10px;
 }
 
@@ -1375,9 +1378,9 @@ textarea:focus-visible {
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 1px solid rgba(20, 107, 95, 0.26);
+  border: 1px solid rgba(37, 62, 140, 0.26);
   border-radius: 999px;
-  background: rgba(20, 107, 95, 0.08);
+  background: rgba(37, 62, 140, 0.08);
   color: var(--accent-strong);
   font-size: 12px;
   font-weight: 900;
@@ -1397,9 +1400,9 @@ textarea:focus-visible {
 }
 
 .quiz-source-list span {
-  border: 1px solid rgba(20, 107, 95, 0.18);
+  border: 1px solid rgba(37, 62, 140, 0.18);
   border-radius: 999px;
-  background: rgba(20, 107, 95, 0.07);
+  background: rgba(37, 62, 140, 0.07);
   color: var(--accent-strong);
   padding: 3px 8px;
   font-size: 11px;
@@ -1409,9 +1412,9 @@ textarea:focus-visible {
 .quiz-explanation {
   display: grid;
   gap: 6px;
-  border-left: 3px solid rgba(20, 107, 95, 0.34);
+  border-left: 3px solid rgba(37, 62, 140, 0.34);
   border-radius: 6px;
-  background: rgba(220, 235, 231, 0.28);
+  background: rgba(226, 231, 246, 0.28);
   padding: 9px 10px;
 }
 
@@ -1499,7 +1502,7 @@ textarea:focus-visible {
 
 .wrong-record-heading {
   justify-content: space-between;
-  border-bottom: 1px solid rgba(20, 107, 95, 0.12);
+  border-bottom: 1px solid rgba(37, 62, 140, 0.12);
   padding-bottom: 8px;
 }
 
@@ -1548,7 +1551,7 @@ textarea:focus-visible {
   width: min(900px, calc(100vw - 48px));
   max-height: min(760px, calc(100vh - 48px));
   overflow: hidden;
-  border: 1px solid rgba(20, 107, 95, 0.28);
+  border: 1px solid rgba(37, 62, 140, 0.28);
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 24px 80px rgba(20, 21, 19, 0.28);
@@ -1593,7 +1596,7 @@ textarea:focus-visible {
   max-height: 52vh;
   overflow-y: auto;
   resize: none;
-  border: 1px solid rgba(20, 107, 95, 0.35);
+  border: 1px solid rgba(37, 62, 140, 0.35);
   background: #fffefa;
   font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   font-size: 14px;
@@ -2073,7 +2076,7 @@ textarea:focus-visible {
 }
 
 .citation-card:hover:not(:disabled) {
-  border-color: rgba(20, 107, 95, 0.36);
+  border-color: rgba(37, 62, 140, 0.36);
   background: var(--accent-soft);
 }
 
@@ -2137,7 +2140,7 @@ textarea:focus-visible {
 }
 
 .message-feedback-actions button:hover:not(:disabled) {
-  border-color: rgba(20, 107, 95, 0.35);
+  border-color: rgba(37, 62, 140, 0.35);
   color: var(--accent-strong);
 }
 
@@ -2308,9 +2311,9 @@ select {
 
 .chat-status {
   margin: 0;
-  border: 1px solid rgba(20, 107, 95, 0.2);
+  border: 1px solid rgba(37, 62, 140, 0.2);
   border-radius: 8px;
-  background: rgba(20, 107, 95, 0.08);
+  background: rgba(37, 62, 140, 0.08);
   color: var(--accent-strong);
   padding: 10px 12px;
   line-height: 1.6;
@@ -2460,10 +2463,10 @@ select {
   display: grid;
   gap: 8px;
   margin-bottom: 14px;
-  border: 1px solid rgba(20, 107, 95, 0.2);
+  border: 1px solid rgba(37, 62, 140, 0.2);
   border-radius: 8px;
   background:
-    linear-gradient(180deg, rgba(220, 235, 231, 0.36), rgba(255, 253, 248, 0.92));
+    linear-gradient(180deg, rgba(226, 231, 246, 0.36), rgba(255, 253, 248, 0.92));
   padding: 12px;
 }
 
@@ -2523,8 +2526,8 @@ select {
 }
 
 .memory-source-filters button.active {
-  border-color: rgba(20, 107, 95, 0.45);
-  background: rgba(20, 107, 95, 0.1);
+  border-color: rgba(37, 62, 140, 0.45);
+  background: rgba(37, 62, 140, 0.1);
   color: var(--accent-strong);
 }
 
@@ -2560,13 +2563,13 @@ select {
 }
 
 .memory-source-item:hover {
-  border-color: rgba(20, 107, 95, 0.34);
+  border-color: rgba(37, 62, 140, 0.34);
   background: var(--surface);
 }
 
 .memory-source-item.selected {
-  border-color: rgba(20, 107, 95, 0.52);
-  background: rgba(220, 235, 231, 0.54);
+  border-color: rgba(37, 62, 140, 0.52);
+  background: rgba(226, 231, 246, 0.54);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -2622,7 +2625,7 @@ select {
 
 .memory-source-main em {
   flex: 0 0 auto;
-  border: 1px solid rgba(20, 107, 95, 0.22);
+  border: 1px solid rgba(37, 62, 140, 0.22);
   border-radius: 999px;
   background: var(--surface);
   color: var(--accent-strong);
@@ -2836,9 +2839,9 @@ select {
 
 .memory-confidence {
   flex: 0 0 auto;
-  border: 1px solid rgba(20, 107, 95, 0.24);
+  border: 1px solid rgba(37, 62, 140, 0.24);
   border-radius: 999px;
-  background: rgba(20, 107, 95, 0.08);
+  background: rgba(37, 62, 140, 0.08);
   color: var(--accent-strong);
   padding: 2px 7px;
   font-size: 11px;
@@ -3164,7 +3167,7 @@ select {
   }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 1100px) {
   html,
   body {
     overflow: hidden;
@@ -3452,5 +3455,508 @@ select {
 
   .inline-image-preview {
     max-height: 300px;
+  }
+}
+
+/* ============================================================
+   墨靛书院 redesign layer（覆盖在前，结构不变）
+   ============================================================ */
+
+/* ---------- 整体骨架：左侧深色导航栏 + 内容区 ---------- */
+
+.app-shell {
+  display: flex;
+  gap: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+}
+
+.side-rail {
+  display: flex;
+  flex: 0 0 216px;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 20px 14px 16px;
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(178, 60, 34, 0.14), transparent 55%),
+    linear-gradient(168deg, var(--ink-800) 0%, var(--ink-900) 78%);
+  color: #e9e7de;
+}
+
+.side-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 6px 14px;
+  border-bottom: 1px solid rgba(233, 231, 222, 0.14);
+}
+
+.brand-seal {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 7px;
+  background: linear-gradient(160deg, #c24829, var(--seal) 62%, #93301b);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 244, 235, 0.28),
+    0 6px 16px rgba(19, 26, 48, 0.45);
+  color: #fdf6ee;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 2px;
+  text-indent: 2px;
+  writing-mode: vertical-rl;
+}
+
+.side-brand .brand-block .eyebrow {
+  margin: 0 0 3px;
+  color: rgba(233, 231, 222, 0.62);
+  font-size: 10px;
+  letter-spacing: 3px;
+}
+
+.side-brand .brand-block h1 {
+  overflow: hidden;
+  margin: 0;
+  color: #f4f1e8;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-rail .app-nav {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 0;
+}
+
+.side-rail .app-nav a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(233, 231, 222, 0.78);
+  padding: 9px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-decoration: none;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.side-rail .app-nav a:hover {
+  background: rgba(233, 231, 222, 0.08);
+  color: #f4f1e8;
+}
+
+.side-rail .app-nav a.active {
+  border-color: rgba(233, 231, 222, 0.16);
+  background: rgba(233, 231, 222, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(233, 231, 222, 0.04);
+  color: #ffffff;
+}
+
+.side-rail .app-nav a.active .nav-icon {
+  color: #f0c9b8;
+}
+
+.side-rail .app-nav a:focus-visible {
+  outline: 2px solid rgba(240, 201, 184, 0.7);
+  outline-offset: 2px;
+}
+
+.nav-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+  color: rgba(233, 231, 222, 0.66);
+}
+
+.nav-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-rail .runtime-strip {
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-height: 0;
+  border: 1px solid rgba(233, 231, 222, 0.14);
+  border-radius: 9px;
+  background: rgba(19, 26, 48, 0.55);
+  color: rgba(233, 231, 222, 0.66);
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  white-space: normal;
+}
+
+.side-rail .runtime-strip .runtime-text {
+  white-space: normal;
+}
+
+.side-rail .runtime-dot {
+  background: #6d7590;
+}
+
+.side-rail .runtime-dot.ready {
+  background: #7fb98a;
+}
+
+.app-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 16px;
+}
+
+.app-main > .workspace-grid {
+  flex: 1 1 auto;
+  height: 100%;
+}
+
+.app-main > .profile-page,
+.app-main > .library-page,
+.app-main > .study-page {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ---------- 文字排印 ---------- */
+
+.panel h2,
+.chat-panel h2,
+.upload-zone h2,
+.chat-hero h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.eyebrow,
+.section-label {
+  color: var(--accent);
+  letter-spacing: 2px;
+}
+
+::selection {
+  background: rgba(37, 62, 140, 0.18);
+}
+
+/* ---------- 面板与卡片质感 ---------- */
+
+.panel,
+.chat-panel,
+.upload-zone {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(29, 35, 51, 0.06);
+}
+
+.tool-card {
+  border-radius: 9px;
+}
+
+/* ---------- 按钮 ---------- */
+
+.button {
+  border-radius: 9px;
+  letter-spacing: 1px;
+}
+
+.button-primary {
+  background: linear-gradient(165deg, #2c4aa0, var(--accent) 70%);
+  box-shadow: 0 6px 16px rgba(37, 62, 140, 0.24);
+}
+
+.button-primary:hover:not(:disabled) {
+  background: linear-gradient(165deg, #244089, var(--accent-strong) 70%);
+  box-shadow: 0 8px 20px rgba(37, 62, 140, 0.3);
+}
+
+/* ---------- 聊天区 ---------- */
+
+.chat-panel-header {
+  border-bottom: 1px solid var(--line);
+}
+
+.chat-headline h2 {
+  font-family: var(--font-display);
+  letter-spacing: 1px;
+}
+
+.message {
+  animation: rise-in 240ms ease-out both;
+}
+
+.message-user {
+  border-radius: 12px 12px 4px 12px;
+}
+
+.message-assistant {
+  border-radius: 4px 12px 12px 12px;
+}
+
+.message-role {
+  letter-spacing: 1px;
+}
+
+.question-form {
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(29, 35, 51, 0.1);
+}
+
+.question-form textarea {
+  line-height: 1.65;
+}
+
+/* ---------- 空状态：问学迎宾区 ---------- */
+
+.chat-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin: auto;
+  max-width: 620px;
+  padding: 40px 24px;
+  text-align: center;
+  animation: rise-in 280ms ease-out both;
+}
+
+.chat-hero .brand-seal {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  font-size: 26px;
+  letter-spacing: 3px;
+  text-indent: 3px;
+}
+
+.chat-hero h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(24px, 3vw, 34px);
+  letter-spacing: 2px;
+}
+
+.chat-hero p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.chat-suggestion-chip {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  letter-spacing: 1px;
+  padding: 9px 16px;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.chat-suggestion-chip:hover:not(:disabled) {
+  border-color: rgba(37, 62, 140, 0.45);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  transform: translateY(-1px);
+}
+
+.chat-suggestion-chip:focus-visible {
+  outline: 3px solid rgba(37, 62, 140, 0.28);
+  outline-offset: 2px;
+}
+
+.chat-suggestion-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ---------- 动效 ---------- */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.panel,
+.chat-panel,
+.upload-zone {
+  animation: rise-in 260ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message,
+  .panel,
+  .chat-panel,
+  .upload-zone,
+  .chat-hero {
+    animation: none;
+  }
+
+  .button,
+  .side-rail .app-nav a,
+  .chat-suggestion-chip {
+    transition: none;
+  }
+}
+
+/* ---------- 滚动条 ---------- */
+
+.documents-scroll,
+.sources-scroll,
+.conversation-scroll,
+.message-list,
+.app-main {
+  scrollbar-color: rgba(37, 62, 140, 0.3) transparent;
+  scrollbar-width: thin;
+}
+
+/* ---------- 响应式：导航栏收窄 ---------- */
+
+@media (max-width: 1500px) {
+  .side-rail {
+    flex-basis: 78px;
+    gap: 14px;
+    padding: 18px 10px 14px;
+  }
+
+  .side-brand {
+    justify-content: center;
+    padding: 2px 2px 12px;
+  }
+
+  .side-brand .brand-block {
+    display: none;
+  }
+
+  .side-rail .app-nav a {
+    justify-content: center;
+    padding: 10px 8px;
+  }
+
+  .nav-label {
+    display: none;
+  }
+
+  .side-rail .runtime-strip {
+    font-size: 10px;
+    padding: 7px 8px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .app-shell {
+    width: 100%;
+    padding: 0;
+  }
+
+  .side-rail {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .app-main {
+    overflow: auto;
+    padding: 10px 10px 16px;
+  }
+
+  .app-main > .workspace-grid {
+    height: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .side-rail {
+    flex-basis: 62px;
+  }
+
+  .brand-seal {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .chat-hero {
+    padding: 28px 12px;
+  }
+}
+
+/* 中栏控制条在较窄视口下提前换行，避免裁切 */
+@media (max-width: 1680px) {
+  .chat-control-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+/* 中等视口下收窄左右栏，把空间留给中栏 */
+@media (max-width: 1680px) {
+  .workspace-grid {
+    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(250px, 300px);
+  }
+}
+
+
+/* 窄视口恢复单列堆叠：必须放在 1680px 三列规则之后，同优先级下靠后者生效 */
+@media (max-width: 1100px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
   }
 }

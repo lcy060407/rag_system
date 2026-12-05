@@ -56,16 +56,16 @@ const badgeStyle: CSSProperties = {
   marginRight: 6,
   borderRadius: 999,
   fontSize: 12,
-  background: "#eef3f1",
-  color: "#2f5d50",
-  border: "1px solid #d3e0da",
+  background: "var(--accent-soft)",
+  color: "var(--accent-strong)",
+  border: "1px solid var(--line-strong, #c9c4b8)",
 };
 
 const textInputStyle: CSSProperties = {
   width: "100%",
   padding: "10px 12px",
   borderRadius: 8,
-  border: "1px solid #cfd8d3",
+  border: "1px solid var(--line-strong, #c9c4b8)",
   fontSize: 14,
   fontFamily: "inherit",
   boxSizing: "border-box",
