@@ -8,6 +8,7 @@ import { loadConversations } from "@/lib/conversationStorage";
 import type { Conversation } from "@/types/chat";
 import { quizApi } from "./api";
 import { QuestionCard } from "./QuestionCard";
+import { QuizPanel } from "./QuizPanel";
 import {
   QUIZ_TYPE_LABELS,
   type QuizQuestion,
@@ -105,7 +106,7 @@ export function QuizPracticePage() {
     }
   }, []);
 
-  const generateQuiz = useCallback(async () => {
+  const generateQuiz = useCallback(async (overrideCount?: number) => {
     if (isGenerating) return;
     setIsGenerating(true);
     setError("");
@@ -118,7 +119,7 @@ export function QuizPracticePage() {
         documentIds: conversation?.documentIds,
         questionTypes: selectedTypes,
         difficulty,
-        count,
+        count: overrideCount ?? count,
       });
       setSession(nextSession);
     } catch (nextError) {
@@ -135,7 +136,8 @@ export function QuizPracticePage() {
   useEffect(() => {
     if (!isContextReady || !shouldAutoStart || autoStartedRef.current) return;
     autoStartedRef.current = true;
-    void generateQuiz();
+    setCount(3);
+    void generateQuiz(3);
   }, [generateQuiz, isContextReady, shouldAutoStart]);
 
   function toggleType(type: QuizQuestionType) {
@@ -367,7 +369,8 @@ export function QuizPracticePage() {
         ) : null}
       </section>
 
-      <aside className="study-side" aria-label="小测记录说明">
+      <aside className="study-side" aria-label="快捷出题与小测记录">
+        <QuizPanel conversation={conversation} />
         <section className="panel">
           <h2>学习闭环</h2>
           <dl className="study-stat-list">

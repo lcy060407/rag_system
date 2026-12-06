@@ -5,7 +5,6 @@ import { ChatPanel } from "@/components/chat/ChatPanel";
 import { ConversationHistoryPanel } from "@/components/conversation/ConversationHistoryPanel";
 import { AppShell } from "@/components/layout/AppShell";
 import { profileApi } from "@/features/profile/api";
-import { QuizPanel } from "@/features/quiz/QuizPanel";
 import { useChat } from "@/hooks/useChat";
 import { useConversations } from "@/hooks/useConversations";
 import { useDocuments } from "@/hooks/useDocuments";
@@ -174,8 +173,7 @@ export default function Home() {
           ) : null}
         </section>
 
-        <aside className="right-rail" aria-label="学习与对话记录">
-          <QuizPanel conversation={conversations.activeConversation} />
+        <aside className="right-rail" aria-label="对话记录">
           <section className="panel conversation-panel">
             <ConversationHistoryPanel
               conversations={conversations.conversations}
