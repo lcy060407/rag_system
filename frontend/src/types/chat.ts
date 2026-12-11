@@ -2,7 +2,7 @@ import type { SourceItem } from "./document";
 
 export type AnswerLevel = "beginner" | "undergraduate" | "expert" | "custom";
 export type ChatMode = "multimodal" | "fast_text";
-export type ChatMessageStatus = "sent" | "failed";
+export type ChatMessageStatus = "sent" | "failed" | "streaming";
 
 export type RelatedImage = {
   imageId: string;
@@ -31,6 +31,8 @@ export type ChatMessage = {
   error?: string;
   status?: ChatMessageStatus;
   sources?: SourceItem[];
+  requestStage?: string;
+  requestId?: string;
 };
 
 export type Conversation = {

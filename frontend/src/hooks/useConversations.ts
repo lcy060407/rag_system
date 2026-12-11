@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { messageFromApi } from "@/features/conversations/types";
 import { conversationsApi } from "@/features/conversations/api";
 import {
   createConversationTitle,
@@ -22,22 +23,63 @@ export function useConversations() {
   const [activeConversationId, setActiveConversationId] = useState("");
   const [hasLoaded, setHasLoaded] = useState(false);
 
+  const [syncError, setSyncError] = useState("");
+
   useEffect(() => {
-    const loadedConversations = loadConversations();
-    setConversations(loadedConversations);
-    setActiveConversationId(loadedConversations[0]?.id || "");
+    let cancelled = false;
+    const cached = loadConversations();
+    setConversations(cached);
+    const selectedId = localStorage.getItem("rag-active-conversation") || cached[0]?.id || "";
+    setActiveConversationId(selectedId);
     setHasLoaded(true);
-    if (loadedConversations.length) {
-      void conversationsApi.importConversations(loadedConversations).catch(
-        () => undefined,
-      );
+    async function sync() {
+      try {
+        let remote = await conversationsApi.list();
+        const missing = cached.filter(c => !remote.some(r => r.id === c.id));
+        if (missing.length) {
+          await conversationsApi.importConversations(missing);
+          remote = await conversationsApi.list();
+        }
+        const restored = await Promise.all(remote.map(async item => {
+          const local = cached.find(c => c.id === item.id);
+          const messages = await conversationsApi.messages(item.id);
+          return {
+            id: item.id, title: item.title, documentIds: item.document_ids,
+            documentNames: item.document_ids.map(id => local?.documentNames[local.documentIds.indexOf(id)] || id),
+            mode: item.mode, level: item.level as AnswerLevel, chatMode: item.chat_mode as ChatMode,
+            useProfile: local?.useProfile ?? true, useMemory: local?.useMemory ?? false,
+            createdAt: item.created_at, updatedAt: item.updated_at,
+            messages: messages.map(messageFromApi),
+          };
+        }));
+        if (cancelled) return;
+        setConversations(current => trimConversations([
+          ...restored.map(remote => {
+            const local = current.find(c => c.id === remote.id);
+            if (!local) return remote;
+            const messages = new Map(remote.messages.map(m => [m.id, m]));
+            // Preserve new messages created while the initial synchronization was in flight.
+            local.messages.forEach(m => { if (!messages.has(m.id) || m.status === "streaming") messages.set(m.id, m); });
+            return {...remote, ...local, messages: [...messages.values()].sort((a,b)=>Date.parse(a.createdAt) - Date.parse(b.createdAt))};
+          }),
+          ...current.filter(c => !restored.some(r => r.id === c.id)),
+        ]));
+        setActiveConversationId(current => current || restored[0]?.id || "");
+        setSyncError("");
+      } catch {
+        if (!cancelled) setSyncError("暂时无法同步后台对话，联网后将自动重试。");
+      }
     }
+    void sync();
+    window.addEventListener("online", sync);
+    return () => { cancelled = true; window.removeEventListener("online", sync); };
   }, []);
 
   useEffect(() => {
     if (!hasLoaded) return;
     saveConversations(conversations);
-  }, [conversations, hasLoaded]);
+    localStorage.setItem("rag-active-conversation", activeConversationId);
+  }, [conversations, activeConversationId, hasLoaded]);
 
   const activeConversation = useMemo(
     () =>
@@ -152,7 +194,9 @@ export function useConversations() {
   const appendMessage = useCallback(
     (conversationId: string, message: ChatMessage) => {
       updateConversation(conversationId, (conversation) => {
-        const messages = trimConversationMessages([...conversation.messages, message]);
+        const messages = trimConversationMessages([
+          ...conversation.messages.filter(existing => existing.id !== message.id), message,
+        ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)));
         const title =
           conversation.title === DEFAULT_TITLE && message.role === "user"
             ? createConversationTitle(message.content)
@@ -250,6 +294,7 @@ export function useConversations() {
 
   return {
     conversations,
+    syncError,
     activeConversation,
     activeConversationId,
     createConversation,

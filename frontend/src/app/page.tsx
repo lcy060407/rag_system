@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { ConversationHistoryPanel } from "@/components/conversation/ConversationHistoryPanel";
 import { AppShell } from "@/components/layout/AppShell";
@@ -8,10 +8,8 @@ import { profileApi } from "@/features/profile/api";
 import { useChat } from "@/hooks/useChat";
 import { useConversations } from "@/hooks/useConversations";
 import { useDocuments } from "@/hooks/useDocuments";
-import { api } from "@/lib/api";
 import { getBoundDocumentIssue } from "@/lib/conversationDocuments";
 import type { ProfileFeedbackRequest } from "@/features/profile/types";
-import type { ApiHealth } from "@/types/api";
 import type { AnswerLevel, ChatMode } from "@/types/chat";
 import type { DocumentSummary, SourceItem } from "@/types/document";
 
@@ -27,10 +25,8 @@ export default function Home() {
   const conversations = useConversations();
   const chat = useChat({
     appendMessage: conversations.appendMessage,
-    updateMessage: conversations.updateMessage,
+    conversationId: conversations.activeConversationId,
   });
-  const [health, setHealth] = useState<ApiHealth | null>(null);
-  const [healthError, setHealthError] = useState("");
   const [citationTarget, setCitationTarget] = useState<CitationTarget | null>(null);
   const selectedDocumentIds = conversations.activeConversation?.documentIds || [];
   const selectedConversationDocuments = selectedDocumentIds
@@ -49,27 +45,6 @@ export default function Home() {
   const boundDocumentIssue = getBoundDocumentIssue(
     conversations.activeConversation,
     documents.documents,
-  );
-
-  useEffect(() => {
-    api
-      .health()
-      .then(setHealth)
-      .catch((error: unknown) => {
-        setHealthError(error instanceof Error ? error.message : "后端连接失败");
-      });
-  }, []);
-
-  const runtimeStatus = (
-    <>
-      <span className={health?.ok ? "runtime-dot ready" : "runtime-dot"} />
-      <span className="runtime-text">
-        {health
-          ? `后端已连接 · MinerU ${health.mineru_backend}/${health.mineru_device}`
-          : healthError || "正在连接后端..."}
-      </span>
-      {health && !health.has_api_key ? <strong>未检测到 Qwen API Key</strong> : null}
-    </>
   );
 
   function createConversation() {
@@ -145,7 +120,8 @@ export default function Home() {
   }
 
   return (
-    <AppShell status={runtimeStatus}>
+    <AppShell>
+      {conversations.syncError ? <p className="error-text">{conversations.syncError}</p> : null}
       <div className="workspace-grid">
         <section className="main-column" aria-label="问答工作区">
           <ChatPanel

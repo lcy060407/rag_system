@@ -8,9 +8,9 @@ import type {
 } from "@/types/chat";
 import type { SourceItem } from "@/types/document";
 
-export const CONVERSATIONS_STORAGE_KEY = "rag-conversations:v1";
-export const MAX_CONVERSATIONS = 50;
-export const MAX_MESSAGES_PER_CONVERSATION = 100;
+const CONVERSATIONS_STORAGE_KEY = "rag-conversations:v1";
+const MAX_CONVERSATIONS = 50;
+const MAX_MESSAGES_PER_CONVERSATION = 100;
 
 export function loadConversations() {
   const storage = getStorage();
@@ -158,6 +158,8 @@ function normalizeChatMessage(value: unknown): ChatMessage | null {
     ...(inlineImageRefs ? { inlineImageRefs } : {}),
     ...(error ? { error } : {}),
     ...(status ? { status } : {}),
+    ...(typeof value.requestStage === "string" ? { requestStage: value.requestStage } : {}),
+    ...(typeof value.requestId === "string" ? { requestId: value.requestId } : {}),
     ...(sources ? { sources } : {}),
   };
 }
@@ -238,7 +240,7 @@ function normalizeInlineImageRefs(value: unknown): string[] | undefined {
 }
 
 function normalizeStatus(value: unknown): ChatMessageStatus | undefined {
-  return value === "sent" || value === "failed" ? value : undefined;
+  return value === "sent" || value === "failed" || value === "streaming" ? value : undefined;
 }
 
 function normalizeLevel(value: unknown): AnswerLevel | undefined {

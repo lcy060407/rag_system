@@ -4,11 +4,13 @@ import {
   conversationToCreate,
   conversationToImport,
   type ApiConversation,
+  type ApiConversationMessage,
   type ApiConversationImportResponse,
   type ApiConversationPatch,
 } from "./types";
 
 export const conversationsApi = {
+  messages: (id: string) => request<ApiConversationMessage[]>(`/api/conversations/${encodeURIComponent(id)}/messages`),
   list: () => request<ApiConversation[]>("/api/conversations"),
   create: (conversation: Conversation) =>
     request<ApiConversation>("/api/conversations", {

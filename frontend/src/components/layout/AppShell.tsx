@@ -6,7 +6,6 @@ import { useState, type ReactNode } from "react";
 
 type AppShellProps = {
   children: ReactNode;
-  status?: ReactNode;
 };
 
 type NavLeaf = {
@@ -32,14 +31,14 @@ const DOC_ICON = (
 
 const QA_CHILDREN: NavLeaf[] = [
   { href: "/", label: "对话", description: "知识问答对话", icon: CHAT_ICON },
-  { href: "/documents", label: "文档与设置", description: "上传文档、解析知识库、调整问答设置", icon: DOC_ICON },
+  { href: "/documents", label: "文档", description: "上传文档、解析知识库、调整问答设置", icon: DOC_ICON },
 ];
 
 const NAV_ITEMS: NavLeaf[] = [
   {
     href: "/quiz",
-    label: "小测",
-    description: "小测训练",
+    label: "小测验",
+    description: "小测验",
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 20h9" />
@@ -86,7 +85,7 @@ function isLeafActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
-export function AppShell({ children, status }: AppShellProps) {
+export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const qaActive = QA_CHILDREN.some((item) => isLeafActive(pathname, item.href));
   const [qaOpen, setQaOpen] = useState(true);
@@ -148,6 +147,7 @@ export function AppShell({ children, status }: AppShellProps) {
                 key={item.href}
                 href={item.href}
                 className={isActive ? "active" : ""}
+                aria-label={item.label}
                 aria-current={isActive ? "page" : undefined}
                 title={item.description}
               >
@@ -158,7 +158,6 @@ export function AppShell({ children, status }: AppShellProps) {
           })}
         </nav>
 
-        {status ? <div className="runtime-strip">{status}</div> : null}
       </aside>
 
       <div className="app-main">{children}</div>

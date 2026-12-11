@@ -43,13 +43,13 @@ export type ChatRequest = {
   use_memory?: boolean;
 };
 
-export type ChatDocumentUsed = {
+type ChatDocumentUsed = {
   document_id: string;
   name: string;
   status: DocumentSummary["status"];
 };
 
-export type ChatPartialFailure = {
+type ChatPartialFailure = {
   document_id: string;
   name?: string;
   error: string;

@@ -43,6 +43,7 @@ export type QuizQuestion = {
   reference_answer: string;
   scoring_points: string[];
   explanation: string;
+  source_excerpt?: string;
   source_message_ids: string[];
   related_images: RelatedImage[];
 };
@@ -71,7 +72,7 @@ export type QuizSubmitAnswer = {
   text_answer?: string | null;
 };
 
-export type QuizGradingFeedback = {
+type QuizGradingFeedback = {
   score?: number | null;
   matched_points?: string[];
   missed_points?: string[];

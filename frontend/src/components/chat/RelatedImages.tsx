@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { getApiUrl } from "@/lib/api";
 import type { RelatedImage } from "@/types/chat";
 
@@ -18,31 +18,43 @@ type RelatedImagePreviewProps = {
 };
 
 export function RelatedImages({ images }: RelatedImagesProps) {
+  const [expanded, setExpanded] = useState(false);
+  const galleryId = useId();
   const { selectedImage, setSelectedImage } = useImageLightbox();
 
   if (!images?.length) return null;
 
   return (
     <section className="related-images" aria-label="相关图片">
-      <h3>相关图片</h3>
-      <div className="related-image-grid">
-        {images.map((image) => (
-          <button
-            type="button"
-            className="related-image-card"
-            key={`${image.documentId}-${image.imageId}`}
-            onClick={() => setSelectedImage(image)}
-          >
-            <ImagePreview image={image} className="related-image-thumbnail" />
-            <span className="related-image-caption">
-              {image.caption || "未命名图片"}
-            </span>
-            <span className="related-image-meta">
-              {image.documentName || image.documentId}
-              {typeof image.page === "number" ? ` · 第 ${image.page} 页` : ""}
-            </span>
-          </button>
-        ))}
+      <button
+        type="button"
+        className="message-citations-heading citation-toggle"
+        aria-expanded={expanded}
+        aria-controls={galleryId}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <span>{expanded ? "收起相关图片" : "展开相关图片"}</span>
+        <strong aria-label={`${images.length} 张图片`}>{images.length}</strong>
+      </button>
+      <div id={galleryId} hidden={!expanded}>
+        {expanded && (
+          <div className="related-image-grid">
+            {images.map((image) => (
+              <button
+                type="button"
+                className="related-image-card"
+                key={`${image.documentId}-${image.imageId}`}
+                onClick={() => setSelectedImage(image)}
+              >
+                <ImagePreview image={image} className="related-image-thumbnail" />
+                <span className="related-image-meta">
+                  来源：{image.documentName || image.documentId}
+                  {typeof image.page === "number" ? ` · 第 ${image.page} 页` : ""}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <ImageLightbox image={selectedImage} onClose={() => setSelectedImage(null)} />
@@ -62,9 +74,6 @@ export function RelatedImageInlineCard({ image }: RelatedImageInlineCardProps) {
       >
         <ImagePreview image={image} className="inline-image-preview" />
         <span className="inline-image-body">
-          <span className="inline-image-caption">
-            {image.caption || "未命名图片"}
-          </span>
           <span className="inline-image-meta">
             来源：{image.documentName || image.documentId}
             {typeof image.page === "number" ? ` · 第 ${image.page} 页` : ""}
@@ -130,7 +139,6 @@ function ImageLightbox({
         </button>
         <ImagePreview image={image} className="image-lightbox-image" />
         <div className="image-lightbox-meta">
-          <strong>{image.caption || "未命名图片"}</strong>
           <span>
             来源：{image.documentName || image.documentId}
             {typeof image.page === "number" ? ` · 第 ${image.page} 页` : ""}

@@ -8,7 +8,6 @@ import { loadConversations } from "@/lib/conversationStorage";
 import type { Conversation } from "@/types/chat";
 import { quizApi } from "./api";
 import { QuestionCard } from "./QuestionCard";
-import { QuizPanel } from "./QuizPanel";
 import {
   QUIZ_TYPE_LABELS,
   type QuizQuestion,
@@ -90,7 +89,7 @@ export function QuizPracticePage() {
   useEffect(() => {
     const conversations = loadConversations();
     const matchedConversation =
-      conversations.find((item) => item.id === conversationId) ||
+      conversations.find((item) => item.id === (conversationId || localStorage.getItem("rag-active-conversation"))) ||
       conversations[0] ||
       null;
     setConversation(matchedConversation);
@@ -106,11 +105,16 @@ export function QuizPracticePage() {
     }
   }, []);
 
-  const generateQuiz = useCallback(async (overrideCount?: number) => {
+  const generateQuiz = useCallback(async () => {
     if (isGenerating) return;
+    if (!selectedTypes.length || selectedTypes.length > count) {
+      setError(`请选择 1 至 ${count} 种题型。`);
+      return;
+    }
     setIsGenerating(true);
     setError("");
     setNotice("");
+    setSession(null);
     setResult(null);
     setAnswers({});
     try {
@@ -119,7 +123,7 @@ export function QuizPracticePage() {
         documentIds: conversation?.documentIds,
         questionTypes: selectedTypes,
         difficulty,
-        count: overrideCount ?? count,
+        count,
       });
       setSession(nextSession);
     } catch (nextError) {
@@ -136,8 +140,7 @@ export function QuizPracticePage() {
   useEffect(() => {
     if (!isContextReady || !shouldAutoStart || autoStartedRef.current) return;
     autoStartedRef.current = true;
-    setCount(3);
-    void generateQuiz(3);
+    void generateQuiz();
   }, [generateQuiz, isContextReady, shouldAutoStart]);
 
   function toggleType(type: QuizQuestionType) {
@@ -145,7 +148,7 @@ export function QuizPracticePage() {
       if (current.includes(type)) {
         return current.length > 1 ? current.filter((item) => item !== type) : current;
       }
-      return [...current, type];
+      return current.length < count ? [...current, type] : current;
     });
   }
 
@@ -221,7 +224,9 @@ export function QuizPracticePage() {
         {notice ? <p className="chat-status">{notice}</p> : null}
 
         <div className="quiz-practice-toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>题型：</span>
+          <span id="quiz-type-limit" style={{ fontSize: 13, color: "var(--muted)" }}>
+            题型：已选 {selectedTypes.length} / 最多 {Math.min(count, ALL_TYPES.length)} 种
+          </span>
           {ALL_TYPES.map((type) => {
             const active = selectedTypes.includes(type);
             return (
@@ -229,11 +234,14 @@ export function QuizPracticePage() {
                 key={type}
                 type="button"
                 onClick={() => toggleType(type)}
+                aria-pressed={active}
+                aria-describedby="quiz-type-limit"
+                disabled={isGenerating || (!active && selectedTypes.length >= count)}
                 style={{
                   padding: "4px 12px",
                   borderRadius: 999,
                   fontSize: 13,
-                  cursor: "pointer",
+                  cursor: !active && selectedTypes.length >= count ? "not-allowed" : "pointer",
                   border: active ? "1px solid var(--accent)" : "1px solid var(--line-strong, #c9c4b8)",
                   background: active ? "var(--accent)" : "var(--surface)",
                   color: active ? "#ffffff" : "var(--muted)",
@@ -244,6 +252,8 @@ export function QuizPracticePage() {
             );
           })}
           <select
+            aria-label="题目难度"
+            disabled={isGenerating}
             value={difficulty}
             onChange={(event) => setDifficulty(event.target.value)}
             style={{
@@ -260,8 +270,17 @@ export function QuizPracticePage() {
             ))}
           </select>
           <select
+            aria-label="题目数量"
+            disabled={isGenerating}
             value={count}
-            onChange={(event) => setCount(Number(event.target.value))}
+            onChange={(event) => {
+              const nextCount = Number(event.target.value);
+              setCount(nextCount);
+              if (selectedTypes.length > nextCount) {
+                setSelectedTypes(selectedTypes.slice(0, nextCount));
+                setNotice(`题量已调整为 ${nextCount} 题，保留先选的 ${nextCount} 种题型。`);
+              }
+            }}
             style={{
               padding: "4px 10px",
               borderRadius: 8,
@@ -369,8 +388,7 @@ export function QuizPracticePage() {
         ) : null}
       </section>
 
-      <aside className="study-side" aria-label="快捷出题与小测记录">
-        <QuizPanel conversation={conversation} />
+      <aside className="study-side" aria-label="小测记录说明">
         <section className="panel">
           <h2>学习闭环</h2>
           <dl className="study-stat-list">

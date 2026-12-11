@@ -3,13 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { MemoryReviewPanel } from "@/features/memory/MemoryReviewPanel";
-import type { UserMemory } from "@/features/memory/types";
 import type { AnswerLevel } from "@/types/chat";
 import { profileApi } from "./api";
-import { ProfilePromptPreview } from "./ProfilePromptPreview";
+import { ProfileNavigation } from "./ProfileNavigation";
 import type {
-  PersonalizationPreviewResponse,
   UserProfile,
   UserProfileInput,
 } from "./types";
@@ -64,24 +61,10 @@ export function ProfileEditor() {
   const [goalsText, setGoalsText] = useState("");
   const [customAgentsText, setCustomAgentsText] = useState("");
   const [builtinAgents, setBuiltinAgents] = useState<Record<string, string | undefined>>({});
-  const [promptContext, setPromptContext] = useState("");
-  const [retrievalHints, setRetrievalHints] = useState<string[]>([]);
-  const [usedProfileFields, setUsedProfileFields] = useState<string[]>([]);
-  const [usedMemories, setUsedMemories] = useState<UserMemory[]>([]);
-  const [previewWarnings, setPreviewWarnings] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-
-  const applyPreview = useCallback((nextPrompt: PersonalizationPreviewResponse) => {
-    setBuiltinAgents(nextPrompt.builtin_agents_md);
-    setPromptContext(nextPrompt.prompt_context);
-    setRetrievalHints(nextPrompt.retrieval_hints || []);
-    setUsedProfileFields(nextPrompt.used_profile_fields || []);
-    setUsedMemories(nextPrompt.used_memories || []);
-    setPreviewWarnings(nextPrompt.warnings || []);
-  }, []);
 
   const loadProfile = useCallback(async () => {
     setIsLoading(true);
@@ -97,13 +80,13 @@ export function ProfileEditor() {
       setForm(toProfileInput(nextProfile));
       setGoalsText(nextProfile.learning_goals.join("\n"));
       setCustomAgentsText(nextProfile.agents_md || "");
-      applyPreview(nextPrompt);
+      setBuiltinAgents(nextPrompt.builtin_agents_md);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "画像加载失败。");
     } finally {
       setIsLoading(false);
     }
-  }, [applyPreview]);
+  }, []);
 
   useEffect(() => {
     void loadProfile();
@@ -130,7 +113,7 @@ export function ProfileEditor() {
       setForm(toProfileInput(savedProfile));
       setGoalsText(savedProfile.learning_goals.join("\n"));
       setCustomAgentsText(savedProfile.agents_md || "");
-      applyPreview(nextPrompt);
+      setBuiltinAgents(nextPrompt.builtin_agents_md);
       setNotice("画像已保存。");
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "画像保存失败。");
@@ -158,7 +141,7 @@ export function ProfileEditor() {
         use_profile: true,
         use_memory: true,
       });
-      applyPreview(nextPrompt);
+      setBuiltinAgents(nextPrompt.builtin_agents_md);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "画像预览失败。");
     }
@@ -175,86 +158,80 @@ export function ProfileEditor() {
     : builtinAgents[selectedDepth] || "";
 
   return (
-    <div className="profile-page">
-      <form className="panel profile-editor" onSubmit={saveProfile}>
-        <div className="panel-heading">
-          <div>
-            <h2>学习偏好</h2>
-          </div>
-          <Button type="submit" variant="primary" disabled={isSaving}>
-            {isSaving ? "保存中..." : "保存"}
-          </Button>
-        </div>
-
-        {error ? <p className="error-text">{error}</p> : null}
-        {notice ? <p className="chat-status">{notice}</p> : null}
-
-        <div className="profile-form-grid">
-          {textFields.map((field) => (
-            <label className="form-field" key={field.key}>
-              <span>{field.label}</span>
-              {field.multiline ? (
-                <textarea
-                  value={form[field.key] ?? ""}
-                  onChange={(event) => updateField(field.key, event.target.value)}
-                />
-              ) : (
-                <input
-                  value={form[field.key] ?? ""}
-                  onChange={(event) => updateField(field.key, event.target.value)}
-                />
-              )}
-            </label>
-          ))}
-          <div className="form-field profile-depth-field">
-            <span>默认回答深度</span>
-            <div className="segmented-control profile-depth-control" aria-label="默认回答深度">
-              {depthLevels.map((item) => (
-                <button
-                  type="button"
-                  key={item.value}
-                  className={selectedDepth === item.value ? "active" : ""}
-                  onClick={() => void updateDefaultDepth(item.value)}
-                >
-                  {item.label}
-                </button>
-              ))}
+    <div className="profile-workspace">
+      <ProfileNavigation />
+      <div className="profile-page">
+        <form className="panel profile-editor" onSubmit={saveProfile}>
+          <div className="panel-heading">
+            <div>
+              <h2>学习偏好</h2>
             </div>
+            <Button type="submit" variant="primary" disabled={isSaving}>
+              {isSaving ? "保存中..." : "保存"}
+            </Button>
           </div>
-          <label className="form-field profile-goals-field">
-            <span>学习目标</span>
-            <textarea
-              value={goalsText}
-              onChange={(event) => setGoalsText(event.target.value)}
-            />
-          </label>
-          <label className="form-field profile-agents-field">
-            <span>自定义提示词（AGENTS.md）</span>
-            <textarea
-              value={displayedAgentsText}
-              readOnly={!agentsEditable}
-              onChange={(event) => setCustomAgentsText(event.target.value)}
-            />
-            <small className="field-help">
-              {agentsEditable
-                ? "当前为自定义深度，保存后问答页的自定义模式会使用这段提示词。"
-                : "当前为内置深度，这里只用于预览；选择自定义后可以编辑。"}
-            </small>
-          </label>
-        </div>
-      </form>
 
-      <AbilityRadar />
-      
-      <ProfilePromptPreview
-        promptContext={promptContext}
-        retrievalHints={retrievalHints}
-        usedProfileFields={usedProfileFields}
-        usedMemories={usedMemories}
-        warnings={previewWarnings}
-        isLoading={isLoading || isSaving}
-      />
-      <MemoryReviewPanel />
+          {error ? <p className="error-text">{error}</p> : null}
+          {notice ? <p className="chat-status">{notice}</p> : null}
+
+          <div className="profile-form-grid">
+            {textFields.map((field) => (
+              <label className="form-field" key={field.key}>
+                <span>{field.label}</span>
+                {field.multiline ? (
+                  <textarea
+                    value={form[field.key] ?? ""}
+                    onChange={(event) => updateField(field.key, event.target.value)}
+                  />
+                ) : (
+                  <input
+                    value={form[field.key] ?? ""}
+                    onChange={(event) => updateField(field.key, event.target.value)}
+                  />
+                )}
+              </label>
+            ))}
+            <div className="form-field profile-depth-field">
+              <span>默认回答深度</span>
+              <div className="segmented-control profile-depth-control" aria-label="默认回答深度">
+                {depthLevels.map((item) => (
+                  <button
+                    type="button"
+                    key={item.value}
+                    className={selectedDepth === item.value ? "active" : ""}
+                    aria-pressed={selectedDepth === item.value}
+                    onClick={() => void updateDefaultDepth(item.value)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="form-field profile-goals-field">
+              <span>学习目标</span>
+              <textarea
+                value={goalsText}
+                onChange={(event) => setGoalsText(event.target.value)}
+              />
+            </label>
+            <label className="form-field profile-agents-field">
+              <span>自定义提示词（AGENTS.md）</span>
+              <textarea
+                value={displayedAgentsText}
+                readOnly={!agentsEditable}
+                onChange={(event) => setCustomAgentsText(event.target.value)}
+              />
+              <small className="field-help">
+                {agentsEditable
+                  ? "当前为自定义深度，保存后问答页的自定义模式会使用这段提示词。"
+                  : "当前为内置深度，这里只用于预览；选择自定义后可以编辑。"}
+              </small>
+            </label>
+          </div>
+        </form>
+
+        <AbilityRadar />
+      </div>
     </div>
   );
 }

@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+import { MarkdownAnswer } from "./MarkdownAnswer";
 import { sourceLabel } from "@/lib/format";
 import type { SourceItem } from "@/types/document";
 
@@ -7,37 +11,20 @@ type CitationListProps = {
 };
 
 export function CitationList({ sources, onSourceSelect }: CitationListProps) {
+  const [expanded, setExpanded] = useState(false);
   if (!sources?.length) return null;
-
-  const fallbackCount = sources.filter(
-    (source) => source.citation_mode === "storage_fallback",
-  ).length;
-  const allFallback = fallbackCount === sources.length;
-  const hasFallback = fallbackCount > 0;
 
   return (
     <section className="message-citations" aria-label="回答检索证据">
-      <div className="message-citations-heading">
-        <span>
-          {allFallback
-            ? "检索证据不可用，以下为文档片段回退结果"
-            : "本回答参考了以下检索证据"}
-        </span>
+      <button type="button" className="message-citations-heading citation-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <span>{expanded ? "收起引用" : "展开引用"}</span>
         <strong>{sources.length}</strong>
-      </div>
-      {hasFallback && !allFallback ? (
-        <p className="citation-note">部分引用为文档片段回退结果。</p>
-      ) : null}
+      </button>
+      {expanded && <>
       <div className="citation-list">
         {sources.map((source) => (
-          <button
-            type="button"
-            className="citation-card"
-            key={source.id}
-            disabled={!source.document_id}
-            onClick={() => onSourceSelect?.(source)}
-          >
-            <span className="citation-meta">
+          <article className="citation-card" key={source.id}>
+            <button type="button" className="citation-meta citation-source" disabled={!source.document_id} onClick={() => onSourceSelect?.(source)}>
               <strong>{source.document_name || source.document_id || "当前文档"}</strong>
               <span>{pageLabel(source)}</span>
               {typeof source.rank === "number" ? <span>#{source.rank}</span> : null}
@@ -47,11 +34,12 @@ export function CitationList({ sources, onSourceSelect }: CitationListProps) {
               ) : null}
               {source.score_type ? <span>{scoreTypeLabel(source.score_type)}</span> : null}
               {source.match_method ? <span>{matchMethodLabel(source.match_method)}</span> : null}
-            </span>
-            <span className="citation-text">{source.text}</span>
-          </button>
+            </button>
+            <div className="citation-text"><MarkdownAnswer content={source.text} /></div>
+          </article>
         ))}
       </div>
+      </>}
     </section>
   );
 }

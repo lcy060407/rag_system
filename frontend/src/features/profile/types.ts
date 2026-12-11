@@ -71,7 +71,7 @@ export type ProfileFeedbackResponse = {
   created_memory_candidates: UserMemory[];
 };
 
-export type AbilityDimension = {
+type AbilityDimension = {
   key: string;
   label: string;
   value: number | null;

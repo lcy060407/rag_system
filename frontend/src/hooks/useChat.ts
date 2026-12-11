@@ -1,202 +1,169 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/errors";
-import type { ChatRequest, ImageAssetPublic } from "@/types/api";
-import type { AnswerLevel, ChatMessage, ChatMode, RelatedImage } from "@/types/chat";
+import { getApiUrl, request } from "@/lib/api";
+import { conversationsApi } from "@/features/conversations/api";
+import { messageFromApi } from "@/features/conversations/types";
+import type { ChatRequest, ChatResponse, ImageAssetPublic } from "@/types/api";
+import type { AnswerLevel, ChatMessage, ChatMode } from "@/types/chat";
+import type { SourceItem } from "@/types/document";
 
+type ChatJob = {
+  id: string; conversation_id: string; user_message_id: string; assistant_message_id: string;
+  status: "running" | "completed" | "failed"; stage: string; answer: string;
+  error?: string; revision: number; created_at: string; updated_at: string;
+  sources: SourceItem[]; related_images: ImageAssetPublic[]; result?: ChatResponse;
+};
+type JobPayload = ChatRequest & { request_id: string; conversation_id: string };
 type UseChatOptions = {
-  appendMessage: (conversationId: string, message: ChatMessage) => void;
-  updateMessage: (
-    conversationId: string,
-    messageId: string,
-    update: (message: ChatMessage) => ChatMessage,
-  ) => void;
-};
-
-type AskOptions = {
-  question: string;
   conversationId: string;
-  documentIds: string[];
-  level: AnswerLevel;
-  chatMode: ChatMode;
-  useProfile: boolean;
-  useMemory: boolean;
+  appendMessage: (conversationId: string, message: ChatMessage) => void;
 };
+type AskOptions = {
+  question: string; conversationId: string; documentIds: string[]; level: AnswerLevel;
+  chatMode: ChatMode; useProfile: boolean; useMemory: boolean;
+};
+export const CHAT_STAGES: Record<string, string> = {
+  reading: "读取文档", retrieving: "检索重排", generating: "生成答案", completed: "完成", failed: "失败",
+};
+const outboxKey = (id: string) => `rag-chat-outbox:${id}`;
 
-function statusForElapsed(seconds: number, chatMode: ChatMode) {
-  if (chatMode === "fast_text") {
-    return seconds >= 30
-      ? "仍在使用文本索引检索，请稍候..."
-      : "正在使用文本索引快速检索。";
-  }
-  return seconds >= 30
-    ? "仍在进行多模态理解，可能较慢，请稍候..."
-    : "正在进行多模态理解，可能较慢。";
-}
+export function useChat({ conversationId, appendMessage }: UseChatOptions) {
+  const [jobs, setJobs] = useState<Record<string, ChatJob>>({});
+  const [submitting, setSubmitting] = useState("");
+  const [pendingConversation, setPendingConversation] = useState("");
+  const [error, setError] = useState("");
+  const [connectionNotice, setConnectionNotice] = useState("");
+  const submittingRef = useRef(false);
+  const revisions = useRef<Record<string, number>>({});
 
-function vlmEnhancedForChatMode(chatMode: ChatMode): ChatRequest["vlm_enhanced"] {
-  return chatMode === "fast_text" ? false : "auto";
-}
-
-function mapRelatedImages(
-  images: ImageAssetPublic[] | undefined,
-): RelatedImage[] | undefined {
-  if (!images?.length) return undefined;
-
-  const relatedImages = images
-    .filter((image) => image.image_id && image.document_id && image.url)
-    .map((image) => ({
-      imageId: image.image_id,
-      documentId: image.document_id,
-      documentName: image.document_name || image.document_id,
-      url: image.url,
-      ...(image.caption ? { caption: image.caption } : {}),
-      ...(typeof image.page === "number" ? { page: image.page } : {}),
-      ...(image.bbox !== undefined ? { bbox: image.bbox } : {}),
-      ...(image.source_type ? { sourceType: image.source_type } : {}),
-      ...(image.relevance_reason
-        ? { relevanceReason: image.relevance_reason }
-        : {}),
-    }));
-
-  return relatedImages.length ? relatedImages : undefined;
-}
-
-export function useChat({ appendMessage, updateMessage }: UseChatOptions) {
-  const [isAsking, setIsAsking] = useState(false);
-  const isAskingRef = useRef(false);
-  const [statusMessage, setStatusMessage] = useState("");
-  const [error, setError] = useState<string>("");
-
-  async function ask({
-    question,
-    conversationId,
-    documentIds,
-    level,
-    chatMode,
-    useProfile,
-    useMemory,
-  }: AskOptions) {
-    const trimmedQuestion = question.trim();
-    if (!trimmedQuestion) return false;
-    if (!conversationId) {
-      setError("请先新建对话。");
-      return false;
-    }
-    if (!documentIds.length) {
-      setError("请至少选择一个可提问文档。");
-      return false;
-    }
-    if (isAskingRef.current) return false;
-
-    isAskingRef.current = true;
-    setIsAsking(true);
-    setStatusMessage(statusForElapsed(0, chatMode));
-    setError("");
-
-    const mode = "hybrid";
-    const userMessageId = crypto.randomUUID();
-    const startedAt = Date.now();
-    const statusTimer = window.setInterval(() => {
-      const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
-      setStatusMessage(statusForElapsed(elapsedSeconds, chatMode));
-    }, 1000);
-
-    appendMessage(conversationId, {
-      id: userMessageId,
-      role: "user",
-      content: trimmedQuestion,
-      createdAt: new Date().toISOString(),
-      documentId: documentIds[0],
-      documentIds,
-      mode,
-      chatMode,
-      level,
-      status: "sent",
+  const applyJob = useCallback((job: ChatJob) => {
+    if ((revisions.current[job.id] ?? -1) > job.revision) return;
+    revisions.current[job.id] = job.revision;
+    setJobs(current => ({...current, [job.id]: job}));
+    appendMessage(job.conversation_id, {
+      ...messageFromApi({
+        id: job.assistant_message_id, role: "assistant", content: job.answer,
+        created_at: job.created_at, sources: job.result?.sources || job.sources,
+        related_images: job.result?.related_images || job.related_images,
+        inline_image_refs: job.result?.inline_image_refs, error: job.error,
+      }),
+      status: job.status === "running" ? "streaming" : job.status === "failed" ? "failed" : "sent",
+      requestStage: job.stage, requestId: job.id,
     });
+  }, [appendMessage]);
 
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+    let syncing = false;
+    setError("");
+    async function synchronize() {
+      if (syncing) return;
+      syncing = true;
+      const syncStarted = Date.now();
+      try {
+        const pending = localStorage.getItem(outboxKey(conversationId));
+        if (pending) {
+          if (!cancelled) setPendingConversation(conversationId);
+          let job: ChatJob;
+          try {
+            job = await request<ChatJob>("/api/chat/requests", {method:"POST", body:pending, signal: AbortSignal.timeout(10000)});
+          } catch (reason) {
+            if (reason instanceof ApiError && reason.status >= 400 && reason.status < 500) {
+              localStorage.removeItem(outboxKey(conversationId));
+              if (!cancelled) { setPendingConversation(""); setError(reason.message); }
+              return;
+            }
+            throw reason;
+          }
+          localStorage.removeItem(outboxKey(conversationId));
+          if (!cancelled) { setPendingConversation(""); applyJob(job); }
+        }
+        const [messages, requests] = await Promise.all([
+          conversationsApi.messages(conversationId),
+          request<ChatJob[]>(`/api/conversations/${encodeURIComponent(conversationId)}/requests`),
+        ]);
+        if (cancelled) return;
+        setJobs(current => Object.fromEntries(Object.entries(current).filter(([,job]) =>
+          job.conversation_id !== conversationId || Date.parse(job.created_at) > syncStarted || requests.some(remote => remote.id === job.id),
+        )));
+        // Completed messages first, then the authoritative partial/final job snapshots.
+        messages.forEach(message => appendMessage(conversationId, messageFromApi(message)));
+        requests.forEach(applyJob);
+        setConnectionNotice("");
+      } catch {
+        if (!cancelled) setConnectionNotice("连接暂时中断，正在同步后台进度…");
+      } finally { syncing = false; }
+    }
+    void synchronize();
+    const retry = window.setInterval(synchronize, 5000);
+    window.addEventListener("online", synchronize);
+    return () => { cancelled = true; window.clearInterval(retry); window.removeEventListener("online", synchronize); };
+  }, [conversationId, appendMessage, applyJob]);
+
+  const activeJobs = Object.values(jobs).filter(job => job.conversation_id === conversationId);
+  const runningIds = activeJobs.filter(job => job.status === "running").map(job => job.id).sort().join(",");
+  useEffect(() => {
+    if (!runningIds) return;
+    const streams = runningIds.split(",").map(id => {
+      const stream = new EventSource(getApiUrl(`/api/chat/requests/${encodeURIComponent(id)}/events`));
+      stream.addEventListener("snapshot", event => {
+        const job = JSON.parse((event as MessageEvent).data) as ChatJob;
+        applyJob(job);
+        setConnectionNotice("");
+        if (job.status !== "running") stream.close();
+      });
+      stream.onerror = () => setConnectionNotice("连接暂时中断，正在恢复已生成内容…");
+      return stream;
+    });
+    return () => streams.forEach(stream => stream.close());
+  }, [runningIds, applyJob]);
+
+  async function ask(options: AskOptions) {
+    if (pendingConversation === options.conversationId || submittingRef.current || activeJobs.some(job => job.status === "running")) return false;
+    const question = options.question.trim();
+    if (!question || !options.conversationId || !options.documentIds.length) {
+      setError("请先选择可提问文档并填写问题。"); return false;
+    }
+    submittingRef.current = true;
+    setSubmitting(options.conversationId);
+    setError("");
+    const payload: JobPayload = {
+      question, request_id: crypto.randomUUID(), client_user_message_id: crypto.randomUUID(),
+      conversation_id: options.conversationId, document_ids: options.documentIds,
+      document_id: options.documentIds[0], level: options.level, mode: "hybrid",
+      vlm_enhanced: options.chatMode === "fast_text" ? false : "auto",
+      use_profile: options.useProfile, use_memory: options.useMemory,
+    };
     try {
-      const vlmEnhanced = vlmEnhancedForChatMode(chatMode);
-      const payload: ChatRequest = {
-        question: trimmedQuestion,
-        document_id: documentIds[0],
-        document_ids: documentIds,
-        level,
-        mode,
-        vlm_enhanced: vlmEnhanced,
-        conversation_id: conversationId,
-        client_user_message_id: userMessageId,
-        use_profile: useProfile,
-        use_memory: useMemory,
-      };
-      console.debug("chat payload", payload);
-      const response = await api.chat(payload);
-      if (!response.answer.trim()) {
-        updateMessage(conversationId, userMessageId, (message) => ({
-          ...message,
-          error: "后端返回空回答。",
-          status: "failed",
-        }));
-        setError("后端返回空回答，原问题已保留在对话中。");
+      // Save before POST: a lost acknowledgement can be retried with the same ID.
+      localStorage.setItem(outboxKey(options.conversationId), JSON.stringify(payload));
+      setPendingConversation(options.conversationId);
+      appendMessage(options.conversationId, {
+        id: payload.client_user_message_id!, role:"user", content:question,
+        createdAt:new Date().toISOString(), documentIds:options.documentIds,
+        level:options.level, chatMode:options.chatMode, mode:"hybrid", status:"sent",
+      });
+      const job = await request<ChatJob>("/api/chat/requests", {method:"POST",body:JSON.stringify(payload), signal: AbortSignal.timeout(10000)});
+      localStorage.removeItem(outboxKey(options.conversationId));
+      setPendingConversation("");
+      applyJob(job);
+      return true;
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status >= 400 && reason.status < 500) {
+        localStorage.removeItem(outboxKey(options.conversationId));
+        setPendingConversation("");
+        setError(reason.message);
         return false;
       }
-
-      const relatedImages = mapRelatedImages(response.related_images);
-      const inlineImageRefs = response.inline_image_refs?.filter(Boolean);
-      const sources = response.sources || [];
-      if (response.user_message_id && response.user_message_id !== userMessageId) {
-        updateMessage(conversationId, userMessageId, (message) => ({
-          ...message,
-          id: response.user_message_id || message.id,
-        }));
-      }
-      appendMessage(conversationId, {
-        id: response.assistant_message_id || crypto.randomUUID(),
-        role: "assistant",
-        content: response.answer,
-        createdAt: new Date().toISOString(),
-        documentId: documentIds[0],
-        documentIds,
-        mode,
-        chatMode,
-        level,
-        sources,
-        ...(relatedImages ? { relatedImages } : {}),
-        ...(inlineImageRefs?.length ? { inlineImageRefs } : {}),
-        status: "sent",
-      });
+      setConnectionNotice("请求确认暂未收到，正在恢复同一请求…");
       return true;
-    } catch (nextError) {
-      const message =
-        nextError instanceof Error ? nextError.message : "问答生成失败。";
-      updateMessage(conversationId, userMessageId, (currentMessage) => ({
-        ...currentMessage,
-        error: message,
-        status: "failed",
-      }));
-      if (
-        nextError instanceof ApiError &&
-        nextError.status === 409 &&
-        nextError.code === "knowledge_base_not_ready"
-      ) {
-        setError("请先解析 / 更新知识库，原问题已保留在对话中。");
-      } else {
-        setError(`${message} 原问题已保留在对话中。`);
-      }
-      return false;
-    } finally {
-      window.clearInterval(statusTimer);
-      isAskingRef.current = false;
-      setIsAsking(false);
-      setStatusMessage("");
-    }
+    } finally { submittingRef.current=false; setSubmitting(""); }
   }
-
-  function clearError() {
-    setError("");
-  }
-
-  return { isAsking, statusMessage, error, ask, clearError };
+  const latest = activeJobs.sort((a,b)=>b.created_at.localeCompare(a.created_at))[0];
+  const isAsking = !!conversationId && (submitting === conversationId || pendingConversation === conversationId) || activeJobs.some(job=>job.status==="running");
+  const statusMessage = connectionNotice || (latest ? CHAT_STAGES[latest.stage] : submitting ? "提交请求…" : "");
+  return {isAsking, statusMessage, error, ask, clearError:()=>setError("")};
 }

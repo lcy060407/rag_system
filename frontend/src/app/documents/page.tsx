@@ -10,8 +10,6 @@ import { profileApi } from "@/features/profile/api";
 import { useConversations } from "@/hooks/useConversations";
 import { useDocuments } from "@/hooks/useDocuments";
 import { useUpload } from "@/hooks/useUpload";
-import { api } from "@/lib/api";
-import type { RAGStatusResponse } from "@/types/api";
 import type { DocumentSummary } from "@/types/document";
 
 export default function DocumentsPage() {
@@ -21,20 +19,12 @@ export default function DocumentsPage() {
     void documents.refresh();
     documents.setSelectedId(document.id);
   });
-  const [ragStatus, setRagStatus] = useState<RAGStatusResponse | null>(null);
   const [customAgentsMd, setCustomAgentsMd] = useState("");
   const [isSavingCustomAgents, setIsSavingCustomAgents] = useState(false);
   const [customAgentsError, setCustomAgentsError] = useState("");
   const [customAgentsNotice, setCustomAgentsNotice] = useState("");
   const [documentSelectionError, setDocumentSelectionError] = useState("");
   const selectedDocumentIds = conversations.activeConversation?.documentIds || [];
-
-  useEffect(() => {
-    api
-      .ragStatus()
-      .then(setRagStatus)
-      .catch(() => setRagStatus(null));
-  }, []);
 
   useEffect(() => {
     profileApi
@@ -127,7 +117,7 @@ export default function DocumentsPage() {
                 刷新
               </Button>
             </div>
-            <div className="documents-scroll">
+            <div className="documents-scroll" tabIndex={0} role="region" aria-label="文档队列列表">
               <DocumentList
                 documents={documents.documents}
                 focusedId={documents.selectedId}
@@ -153,7 +143,6 @@ export default function DocumentsPage() {
 
         <AskSettingsPanel
           conversation={conversations.activeConversation}
-          ragRetrievalStatus={ragStatus?.retrieval}
           customAgentsMd={customAgentsMd}
           isSavingCustomAgents={isSavingCustomAgents}
           customAgentsError={customAgentsError}

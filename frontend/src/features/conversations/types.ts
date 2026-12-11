@@ -33,7 +33,7 @@ export type ApiConversationPatch = {
   file_context?: Record<string, unknown>;
 };
 
-export type ApiConversationMessageImport = {
+type ApiConversationMessageImport = {
   id?: string;
   role: "user" | "assistant";
   content: string;
@@ -63,16 +63,16 @@ export type ApiConversationImportResponse = {
   conversations: ApiConversation[];
 };
 
-export type ApiRelatedImage = {
+type ApiRelatedImage = {
   image_id: string;
   document_id: string;
   document_name: string;
   url: string;
-  caption?: string;
+  caption?: string | null;
   page?: number | null;
   bbox?: unknown;
-  source_type?: string;
-  relevance_reason?: string;
+  source_type?: string | null;
+  relevance_reason?: string | null;
 };
 
 export function conversationToCreate(
@@ -130,5 +130,23 @@ function relatedImageToApi(image: RelatedImage): ApiRelatedImage {
     ...(image.bbox !== undefined ? { bbox: image.bbox } : {}),
     ...(image.sourceType ? { source_type: image.sourceType } : {}),
     ...(image.relevanceReason ? { relevance_reason: image.relevanceReason } : {}),
+  };
+}
+
+export type ApiConversationMessage = Required<Pick<ApiConversationMessageImport, "id" | "role" | "content" | "created_at">> & ApiConversationMessageImport;
+
+export function messageFromApi(message: ApiConversationMessage): ChatMessage {
+  return {
+    id: message.id, role: message.role, content: message.content,
+    createdAt: message.created_at, documentIds: message.document_ids,
+    documentId: message.document_ids?.[0], mode: message.mode,
+    level: message.level as ChatMessage["level"], chatMode: message.chat_mode as ChatMessage["chatMode"],
+    status: message.status === "failed" ? "failed" : "sent", error: message.error,
+    sources: message.sources, inlineImageRefs: message.inline_image_refs,
+    relatedImages: message.related_images?.map(image => ({
+      imageId: image.image_id, documentId: image.document_id, documentName: image.document_name,
+      url: image.url, caption: image.caption ?? undefined, page: image.page, bbox: image.bbox,
+      sourceType: image.source_type ?? undefined, relevanceReason: image.relevance_reason ?? undefined,
+    })),
   };
 }

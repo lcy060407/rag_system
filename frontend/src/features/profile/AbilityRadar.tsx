@@ -60,8 +60,8 @@ export function AbilityRadar() {
               <polygon
                 key={ring}
                 points={polygonPoints(dimensions.length, dimensions.map(() => ring))}
-                fill={ring === 1 ? "rgba(47, 111, 97, 0.04)" : "none"}
-                stroke="#d8e0e3"
+                fill={ring === 1 ? "var(--field-surface)" : "none"}
+                stroke="var(--accent-line)"
                 strokeWidth={1}
               />
             ))}
@@ -74,7 +74,7 @@ export function AbilityRadar() {
                   y1={CENTER}
                   x2={x}
                   y2={y}
-                  stroke="#d8e0e3"
+                  stroke="var(--accent-line)"
                   strokeWidth={1}
                 />
               );
@@ -84,8 +84,8 @@ export function AbilityRadar() {
                 dimensions.length,
                 dimensions.map((item) => (item.value ?? 0) / 100),
               )}
-              fill="rgba(47, 111, 97, 0.25)"
-              stroke="#2f6f61"
+              fill="var(--accent-soft)"
+              stroke="var(--accent)"
               strokeWidth={2}
             />
             {dimensions.map((item, index) => {
@@ -97,7 +97,7 @@ export function AbilityRadar() {
                   y={y}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  style={{ fontSize: 12, fill: "#37474f" }}
+                  style={{ fontSize: 12, fill: "var(--text)" }}
                 >
                   {item.label}
                   {item.value === null ? "" : ` ${Math.round(item.value)}`}
@@ -105,10 +105,10 @@ export function AbilityRadar() {
               );
             })}
           </svg>
-          <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0", fontSize: 13, color: "#546e7a" }}>
+          <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0", fontSize: 13, color: "var(--muted)" }}>
             {dimensions.map((item) => (
               <li key={item.key} style={{ marginTop: 4 }}>
-                <strong style={{ color: "#37474f" }}>{item.label}</strong>
+                <strong style={{ color: "var(--text)" }}>{item.label}</strong>
                 {"："}
                 {item.value === null ? "暂无数据" : `${Math.round(item.value)} 分`}
                 {item.detail ? `（${item.detail}）` : ""}

@@ -1,5 +1,8 @@
 "use client";
 
+import { answerDisplay } from "@/lib/answerDisplay";
+import { CHAT_STAGES } from "@/hooks/useChat";
+
 import {
   FormEvent,
   KeyboardEvent,
@@ -82,6 +85,8 @@ export function ChatPanel({
     Record<string, { isSaving?: boolean; notice?: string; error?: string }>
   >({});
   const messageListRef = useRef<HTMLDivElement>(null);
+  const followBottomRef = useRef(true);
+  const lastConversationRef = useRef<string | undefined>(undefined);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isSubmittingRef = useRef(false);
   const messages = conversation?.messages ?? EMPTY_MESSAGES;
@@ -104,15 +109,12 @@ export function ChatPanel({
   useEffect(() => {
     const element = messageListRef.current;
     if (!element) return;
-    element.scrollTo({ top: element.scrollHeight });
-  }, [
-    messages,
-    selectedDocumentIds,
-    statusMessage,
-    isAsking,
-    isWarmingUp,
-    warmupError,
-  ]);
+    if (lastConversationRef.current !== conversation?.id) {
+      lastConversationRef.current = conversation?.id;
+      followBottomRef.current = true;
+    }
+    if (followBottomRef.current) element.scrollTo({ top: element.scrollHeight });
+  }, [messages, conversation?.id]);
 
   useLayoutEffect(() => {
     resizeQuestionInput(textareaRef.current);
@@ -123,6 +125,7 @@ export function ChatPanel({
     const trimmedQuestion = originalQuestion.trim();
     if (!trimmedQuestion || !canAsk || isAsking || isSubmittingRef.current) return;
 
+    followBottomRef.current = true;
     isSubmittingRef.current = true;
     setQuestion("");
     try {
@@ -209,7 +212,10 @@ export function ChatPanel({
 
       </header>
 
-      <div className="message-list" ref={messageListRef}>
+      <div className="message-list" ref={messageListRef} onScroll={(event) => {
+        const element = event.currentTarget;
+        followBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 64;
+      }}>
         {messages.length === 0 ? (
           <div className="chat-hero">
             <span className="brand-seal" aria-hidden="true">
@@ -319,9 +325,9 @@ function getPlaceholder({
   if (!selectedDocumentIds.length) return "请至少选择一个可提问文档。";
   if (isProcessing) return "当前文档正在索引。";
   if (selectedDocumentIds.length > 1) {
-    return `正在基于 ${selectedDocumentIds.length} 个文档提问...`;
+    return `输入关于这 ${selectedDocumentIds.length} 个文档的问题...`;
   }
-  return "正在基于 1 个文档提问...";
+  return "输入关于当前文档的问题...";
 }
 
 function getSelectedDocumentsLabel(documentNames: string[]) {
@@ -366,26 +372,27 @@ function MessageBubble({
   const fallbackImages = getFallbackRelatedImages(message, displayContent);
 
   return (
-    <article className={`message message-${message.role}`}>
+    <article className={`message message-${message.role}`} data-request-id={message.requestId}>
       <div className="message-role">{message.role === "user" ? "你" : "AI 助教"}</div>
       {message.role === "assistant" ? (
         <>
           <MarkdownAnswer
-            content={displayContent}
+            content={answerDisplay(displayContent, message.status === "streaming", message.sources?.length)}
             relatedImages={message.relatedImages}
           />
           <RelatedImages images={fallbackImages} />
           <CitationList sources={message.sources} onSourceSelect={onSourceSelect} />
-          <MessageFeedback
+          {message.status !== "streaming" && message.status !== "failed" ? <MessageFeedback
             isSaving={Boolean(feedbackState?.isSaving)}
             notice={feedbackState?.notice}
             error={feedbackState?.error}
             onFeedback={onFeedback}
-          />
+          /> : null}
         </>
       ) : (
         <p>{message.content}</p>
       )}
+      {message.requestStage ? <p className="message-state" role="status">{CHAT_STAGES[message.requestStage] || message.requestStage}</p> : null}
       {message.status === "failed" ? (
         <p className="message-state">
           回答生成失败，已保留该问题。

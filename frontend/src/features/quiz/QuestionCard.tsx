@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import { answerDisplay } from "@/lib/answerDisplay";
 import { MarkdownAnswer } from "@/components/chat/MarkdownAnswer";
 import { RelatedImages } from "@/components/chat/RelatedImages";
 import {
@@ -29,6 +30,7 @@ type QuestionDisplay = Pick<
   | "reference_answer"
   | "scoring_points"
   | "explanation"
+  | "source_excerpt"
   | "source_message_ids"
   | "related_images"
 >;
@@ -144,6 +146,12 @@ export function QuestionCard({
 
       <SourceReferences sourceIds={question.source_message_ids} />
       <RelatedImages images={question.related_images} />
+      {isAnswered && question.source_excerpt ? (
+        <details className="quiz-explanation">
+          <summary>查看出题依据</summary>
+          <MarkdownAnswer content={answerDisplay(question.source_excerpt)} />
+        </details>
+      ) : null}
 
       {isChoiceType ? (
         <div className="quiz-choice-list">

@@ -49,7 +49,7 @@ export function ConversationHistoryPanel({
         </Button>
       </div>
 
-      <div className="conversation-scroll">
+      <div className="conversation-scroll" tabIndex={0} role="region" aria-label="对话记录列表">
         {!conversations.length ? (
           <p className="empty-state">还没有对话记录。</p>
         ) : (

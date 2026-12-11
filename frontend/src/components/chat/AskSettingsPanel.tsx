@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import type { RAGRetrievalStatus } from "@/types/api";
 import type { AnswerLevel, ChatMode, Conversation } from "@/types/chat";
 
 type AskSettingsPanelProps = {
   conversation: Conversation | null;
-  ragRetrievalStatus?: RAGRetrievalStatus | null;
   customAgentsMd: string;
   isSavingCustomAgents?: boolean;
   customAgentsError?: string;
@@ -30,23 +28,19 @@ const levels: { value: AnswerLevel; label: string }[] = [
 const retrievalModes: {
   value: ChatMode;
   label: string;
-  description: string;
 }[] = [
   {
     value: "multimodal",
     label: "多模态精读",
-    description: "分析图片、公式和表格，适合精读。",
   },
   {
     value: "fast_text",
     label: "快速文本",
-    description: "主要使用文本索引，响应更快。",
   },
 ];
 
 export function AskSettingsPanel({
   conversation,
-  ragRetrievalStatus,
   customAgentsMd,
   isSavingCustomAgents,
   customAgentsError,
@@ -67,9 +61,6 @@ export function AskSettingsPanel({
   const useProfile = conversation?.useProfile ?? true;
   const useMemory = conversation?.useMemory ?? false;
   const personalizationEnabled = useProfile || useMemory;
-  const selectedRetrievalMode = retrievalModes.find(
-    (item) => item.value === chatMode,
-  )!;
   const selectedLevel = levels.find((item) => item.value === level) || levels[1];
 
   useEffect(() => {
@@ -189,7 +180,6 @@ export function AskSettingsPanel({
         <section className="tool-card mode-selector">
           <div className="tool-card-heading">
             <span className="control-label">检索模式</span>
-            <span className="mode-description">{selectedRetrievalMode.description}</span>
           </div>
           <div
             className="segmented-control retrieval-mode-control"
@@ -207,15 +197,7 @@ export function AskSettingsPanel({
               </button>
             ))}
           </div>
-          <div className="retrieval-runtime">
-            <span>{runtimeModeLabel(ragRetrievalStatus?.default_mode)}</span>
-            <span>重排{ragRetrievalStatus?.rerank_enabled ? "已启用" : "未启用"}</span>
-            {ragRetrievalStatus?.rerank_model ? (
-              <span title={ragRetrievalStatus.rerank_provider || undefined}>
-                {ragRetrievalStatus.rerank_model}
-              </span>
-            ) : null}
-          </div>
+
         </section>
 
         <section className="tool-card personalization-controls">
@@ -312,13 +294,4 @@ export function AskSettingsPanel({
       ) : null}
     </section>
   );
-}
-
-function runtimeModeLabel(mode?: string | null) {
-  if (!mode) return "混合检索";
-  if (mode === "hybrid") return "混合检索";
-  if (mode === "local") return "局部检索";
-  if (mode === "global") return "全局检索";
-  if (mode === "naive") return "朴素检索";
-  return mode;
 }

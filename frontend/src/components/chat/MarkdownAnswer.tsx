@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
+import { normalizeMath } from "@/lib/normalizeMath";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
@@ -127,7 +128,7 @@ export function MarkdownAnswer({ content, relatedImages }: MarkdownAnswerProps) 
                 [rehypeKatex, { strict: false, throwOnError: false }],
               ]}
             >
-              {block.content}
+              {normalizeMath(block.content)}
             </ReactMarkdown>
           );
         })}
