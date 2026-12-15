@@ -202,10 +202,6 @@ def document_storage_readiness(document_id: str) -> StorageReadiness:
     )
 
 
-def document_storage_ready(document_id: str) -> bool:
-    return document_storage_readiness(document_id).ready
-
-
 def file_name_set_from_doc_statuses(doc_statuses: dict[str, Any]) -> set[str]:
     file_names: set[str] = set()
     for status in doc_statuses.values():

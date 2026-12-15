@@ -13,6 +13,7 @@ env/
 venv/
 
 *.env*
+!deploy/spark.env.example
 .env_example
 
 # Build / Distribution
@@ -22,6 +23,7 @@ site/
 frontend/.next/
 frontend/node_modules/
 frontend/out/
+*.tsbuildinfo
 
 # Logs / Reports
 *.log
@@ -49,7 +51,11 @@ local_neo4jWorkDir/
 neo4jWorkDir/
 
 # Data & Storage
+# Existing tracked PDF fixtures remain versioned; new uploads are runtime data.
+/uploads/
 app_data/
+users/
+backups/
 inputs/
 rag_storage*/
 examples/input/
@@ -72,8 +78,8 @@ lightrag-dev/
 gui/
 tiktoken_cache/
 
-# unit-test files
-test_*
+# Test artifacts and local handoff bundles (test source files remain versioned)
+handoff/
 test-pdfs/
 test-results/
 

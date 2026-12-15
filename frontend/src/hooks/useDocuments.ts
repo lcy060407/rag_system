@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { userStorageKey } from "@/lib/authStorage";
 import type { DocumentSummary, SourceItem } from "@/types/document";
 
 const SELECTED_DOCUMENT_KEY = "rag-selected-document:v1";
@@ -164,7 +165,7 @@ function readSelectedDocumentId() {
   if (typeof window === "undefined") return "";
 
   try {
-    return window.localStorage.getItem(SELECTED_DOCUMENT_KEY) || "";
+    return window.localStorage.getItem(userStorageKey(SELECTED_DOCUMENT_KEY)) || "";
   } catch {
     return "";
   }
@@ -175,9 +176,9 @@ function persistSelectedDocumentId(documentId: string) {
 
   try {
     if (documentId) {
-      window.localStorage.setItem(SELECTED_DOCUMENT_KEY, documentId);
+      window.localStorage.setItem(userStorageKey(SELECTED_DOCUMENT_KEY), documentId);
     } else {
-      window.localStorage.removeItem(SELECTED_DOCUMENT_KEY);
+      window.localStorage.removeItem(userStorageKey(SELECTED_DOCUMENT_KEY));
     }
   } catch {
     // 本地选择记录只是体验优化，失败时不影响文档加载。

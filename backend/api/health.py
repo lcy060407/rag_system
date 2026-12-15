@@ -3,14 +3,16 @@ from __future__ import annotations
 import os
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from openai import AsyncOpenAI
 
 from backend.config import (
-    OUTPUT_DIR,
     as_bool,
     formula_processing_enabled,
     generic_processing_enabled,
     multimodal_enabled,
 )
+from backend.core.user_context import current_output_dir
 from backend.rag.rerank import build_rerank_model_func, current_rerank_runtime_status
 from backend.schemas import (
     HealthResponse,
@@ -21,6 +23,27 @@ from backend.schemas import (
 )
 
 router = APIRouter()
+
+
+@router.get("/api/ready")
+async def model_ready():
+    model = os.getenv("LLM_MODEL", "qwen-plus")
+    api_key = os.getenv("LLM_BINDING_API_KEY") or os.getenv("QWEN_API_KEY")
+    if not api_key:
+        return JSONResponse(status_code=503, content={"ok": False, "reason": "missing_api_key"})
+    try:
+        async with AsyncOpenAI(
+            api_key=api_key,
+            base_url=os.getenv("LLM_BINDING_HOST"),
+            timeout=5,
+            max_retries=0,
+        ) as client:
+            models = await client.models.list()
+        if model not in {item.id for item in models.data}:
+            return JSONResponse(status_code=503, content={"ok": False, "reason": "model_not_served", "model": model})
+        return {"ok": True, "model": model}
+    except Exception:
+        return JSONResponse(status_code=503, content={"ok": False, "reason": "model_unavailable", "model": model})
 
 
 @router.get("/api/health", response_model=HealthResponse)
@@ -51,7 +74,7 @@ async def rag_status() -> RAGStatusResponse:
     multimodal_is_enabled = multimodal_enabled()
     return RAGStatusResponse(
         parser=os.getenv("PARSER", "mineru"),
-        parser_output_dir=str(OUTPUT_DIR),
+        parser_output_dir=str(current_output_dir()),
         retrieval=RAGRetrievalStatus(
             default_mode=default_mode,
             rerank_requested=bool(rerank_status["requested"]),
@@ -62,9 +85,11 @@ async def rag_status() -> RAGStatusResponse:
             rerank_last_error=rerank_status.get("last_error"),
             reason=rerank_status.get("reason"),
             rerank_top_n=rerank_status.get("top_n"),
+            successful_calls=rerank_status.get("successful_calls", 0),
         ),
         multimodal=RAGMultimodalStatus(
             enabled=multimodal_is_enabled,
+            force_multimodal=as_bool(os.getenv("CHAT_FORCE_MULTIMODAL"), False),
             image_processing=multimodal_is_enabled
             and as_bool(os.getenv("ENABLE_IMAGE_PROCESSING"), True),
             table_processing=multimodal_is_enabled

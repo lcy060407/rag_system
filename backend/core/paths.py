@@ -7,22 +7,31 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-from backend.config import OUTPUT_DIR, RAG_STORAGE_DIR, UPLOAD_DIR
 from backend.constants import ALLOWED_EXTENSIONS
 from backend.core.ids import safe_document_id, safe_document_key
+from backend.core.user_context import (
+    current_output_dir,
+    current_rag_storage_dir,
+    current_upload_dir,
+    current_workspace_key,
+)
 
 logger = logging.getLogger("api_server")
 
 def document_storage_dir(document_id: str) -> Path:
-    return RAG_STORAGE_DIR / "documents" / safe_document_key(document_id)
+    return current_rag_storage_dir() / "documents" / safe_document_key(document_id)
 
 
 def lightrag_working_root() -> Path:
-    return RAG_STORAGE_DIR / "documents"
+    return current_rag_storage_dir() / "documents"
 
 
 def lightrag_workspace(document_id: str) -> str:
-    return safe_document_key(document_id)
+    return current_workspace_key(safe_document_key(document_id))
+
+
+def lightrag_workspace_from_storage_key(storage_key: str) -> str:
+    return current_workspace_key(storage_key)
 
 
 def process_failure_path(document_id: str) -> Path:
@@ -30,7 +39,7 @@ def process_failure_path(document_id: str) -> Path:
 
 
 def document_path(document_id: str) -> Path:
-    candidate = UPLOAD_DIR / safe_document_id(document_id)
+    candidate = current_upload_dir() / safe_document_id(document_id)
     if candidate.suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Only PDF documents are supported.")
     if not candidate.exists():
@@ -40,7 +49,7 @@ def document_path(document_id: str) -> Path:
 
 def content_list_path(pdf_path: Path) -> Path | None:
     candidates = sorted(
-        OUTPUT_DIR.glob(f"**/{pdf_path.stem}_content_list.json"),
+        current_output_dir().glob(f"**/{pdf_path.stem}_content_list.json"),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )

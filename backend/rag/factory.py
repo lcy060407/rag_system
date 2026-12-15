@@ -10,20 +10,15 @@ from lightrag.llm.openai import openai_complete_if_cache
 from openai import AsyncOpenAI
 from raganything import RAGAnything, RAGAnythingConfig
 
-from backend.config import (
-    OUTPUT_DIR,
-    RAG_STORAGE_DIR,
-    as_bool,
-    as_int,
-    multimodal_enabled,
-)
-from backend.core.ids import document_cache_key, safe_document_id, safe_document_key
+from backend.config import as_bool, as_int, multimodal_enabled
+from backend.core.ids import safe_document_id, safe_document_key
+from backend.core.user_context import current_output_dir, current_rag_storage_dir
 from backend.core.paths import (
     document_storage_dir,
     lightrag_working_root,
     lightrag_workspace,
 )
-from backend.core.runtime import _rag_instances, _rag_lock
+from backend.core.runtime import _rag_instances, _rag_lock, runtime_cache_key
 from backend.core.text import response_content_to_text
 from backend.rag.embedding import build_embedding_func
 from backend.rag.rerank import build_rerank_model_func, current_rerank_runtime_status
@@ -163,6 +158,16 @@ def build_model_functions(llm_model_override: str | None = None):
         history_messages=None,
         **kwargs,
     ):
+        call_kwargs = clean_lightrag_kwargs(kwargs)
+        if os.getenv("LLM_ENABLE_THINKING") is not None:
+            extra_body = dict(call_kwargs.get("extra_body") or {})
+            template_kwargs = dict(extra_body.get("chat_template_kwargs") or {})
+            template_kwargs["enable_thinking"] = as_bool(os.getenv("LLM_ENABLE_THINKING"), False)
+            extra_body["chat_template_kwargs"] = template_kwargs
+            call_kwargs["extra_body"] = extra_body
+        call_kwargs.setdefault("timeout", as_int(os.getenv("LLM_TIMEOUT_SECONDS"), 180))
+        if os.getenv("LLM_MAX_TOKENS"):
+            call_kwargs.setdefault("max_tokens", as_int(os.getenv("LLM_MAX_TOKENS"), 4096))
         return await openai_complete_if_cache(
             llm_model,
             prompt,
@@ -170,7 +175,7 @@ def build_model_functions(llm_model_override: str | None = None):
             history_messages=history_messages or [],
             api_key=llm_api_key,
             base_url=llm_base_url,
-            **clean_lightrag_kwargs(kwargs),
+            **call_kwargs,
         )
 
     async def vision_func(
@@ -187,6 +192,15 @@ def build_model_functions(llm_model_override: str | None = None):
         raw_messages = call_kwargs.pop("messages", None)
         for key in ("response_format", "keyword_extraction", "image_data"):
             call_kwargs.pop(key, None)
+        if os.getenv("LLM_ENABLE_THINKING") is not None:
+            extra_body = dict(call_kwargs.get("extra_body") or {})
+            template_kwargs = dict(extra_body.get("chat_template_kwargs") or {})
+            template_kwargs["enable_thinking"] = as_bool(os.getenv("LLM_ENABLE_THINKING"), False)
+            extra_body["chat_template_kwargs"] = template_kwargs
+            call_kwargs["extra_body"] = extra_body
+        call_kwargs.setdefault("timeout", as_int(os.getenv("LLM_TIMEOUT_SECONDS"), 180))
+        if os.getenv("LLM_MAX_TOKENS"):
+            call_kwargs.setdefault("max_tokens", as_int(os.getenv("LLM_MAX_TOKENS"), 4096))
 
         if raw_messages is not None:
             messages = validate_vision_messages(raw_messages)
@@ -211,6 +225,9 @@ def build_model_functions(llm_model_override: str | None = None):
                     ],
                 },
             ]
+
+        if system_prompt and not any(message["role"] == "system" for message in messages):
+            messages = [{"role": "system", "content": system_prompt}, *messages]
 
         client = None
         try:
@@ -243,8 +260,10 @@ def build_model_functions(llm_model_override: str | None = None):
 
 def clean_lightrag_kwargs(kwargs: dict) -> dict:
     cleaned = dict(kwargs)
-    for key in ("response_format", "keyword_extraction", "image_data"):
+    for key in ("keyword_extraction", "image_data"):
         cleaned.pop(key, None)
+    if not isinstance(cleaned.get("response_format"), dict):
+        cleaned.pop("response_format", None)
 
     messages = cleaned.get("messages")
     if messages:
@@ -273,7 +292,7 @@ def build_rag(
     elif normalized_document_id:
         effective_working_dir = document_storage_dir(normalized_document_id)
     else:
-        effective_working_dir = RAG_STORAGE_DIR
+        effective_working_dir = current_rag_storage_dir()
     workspace = (
         lightrag_workspace(normalized_document_id) if normalized_document_id else None
     )
@@ -297,7 +316,7 @@ def build_rag(
 
     config_kwargs = {
         "working_dir": str(effective_working_dir),
-        "parser_output_dir": str(OUTPUT_DIR),
+        "parser_output_dir": str(current_output_dir()),
         "parser": "mineru",
         "parse_method": os.getenv("PARSE_METHOD", "auto"),
         "mineru_backend": os.getenv("MINERU_BACKEND", "pipeline"),
@@ -310,6 +329,13 @@ def build_rag(
     }
     config = RAGAnythingConfig(**filter_rag_config_kwargs(config_kwargs))
     lightrag_kwargs: dict[str, Any] = {}
+    lightrag_kwargs["llm_model_name"] = os.getenv("LLM_MODEL", "qwen-plus")
+    if os.getenv("LLM_MAX_ASYNC"):
+        lightrag_kwargs["llm_model_max_async"] = max(1, as_int(os.getenv("LLM_MAX_ASYNC"), 1))
+    if os.getenv("LLM_TIMEOUT_SECONDS"):
+        lightrag_kwargs["default_llm_timeout"] = as_int(os.getenv("LLM_TIMEOUT_SECONDS"), 180)
+    if os.getenv("MAX_GLEANING") is not None:
+        lightrag_kwargs["entity_extract_max_gleaning"] = as_int(os.getenv("MAX_GLEANING"), 1)
     if normalized_document_id and workspace:
         lightrag_kwargs["working_dir"] = str(lightrag_working_root())
         lightrag_kwargs["workspace"] = workspace
@@ -357,7 +383,7 @@ async def get_rag(document_id: str | None = None) -> RAGAnything:
 
     normalized_document_id = safe_document_id(document_id)
     storage_dir = document_storage_dir(normalized_document_id)
-    cache_key = document_cache_key(normalized_document_id)
+    cache_key = runtime_cache_key(normalized_document_id)
     if cache_key not in _rag_instances:
         async with _rag_lock:
             if cache_key not in _rag_instances:
@@ -375,3 +401,26 @@ async def get_rag(document_id: str | None = None) -> RAGAnything:
                     working_dir=storage_dir,
                 )
     return _rag_instances[cache_key]
+
+
+async def stream_chat_completion(messages: list[dict[str, Any]], *, vision: bool = False):
+    """Yield actual model deltas; do not buffer a completion or retry after output."""
+    api_key = (os.getenv("QWEN_API_KEY") if vision else os.getenv("LLM_BINDING_API_KEY")) or os.getenv("QWEN_API_KEY")
+    base_url = os.getenv("QWEN_BASE_URL") if vision else os.getenv("LLM_BINDING_HOST")
+    model = (os.getenv("QWEN_VL_MODEL") or os.getenv("QWEN_MODEL")) if vision else os.getenv("LLM_MODEL")
+    kwargs: dict[str, Any] = {}
+    if os.getenv("LLM_MAX_TOKENS"):
+        kwargs["max_tokens"] = as_int(os.getenv("LLM_MAX_TOKENS"), 4096)
+    if os.getenv("LLM_ENABLE_THINKING") is not None:
+        kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": as_bool(os.getenv("LLM_ENABLE_THINKING"), False)}}
+    async with AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=as_int(os.getenv("LLM_TIMEOUT_SECONDS"), 180), max_retries=0) as client:
+        stream = await client.chat.completions.create(model=model, messages=messages, stream=True, **kwargs)
+        async with stream:
+            async for chunk in stream:
+                if not chunk.choices:
+                    continue
+                choice = chunk.choices[0]
+                if choice.delta.content:
+                    yield choice.delta.content
+                if choice.finish_reason in {"length", "content_filter"}:
+                    raise RuntimeError("模型输出未完整结束，已保留生成内容，请重试或缩小问题范围。")

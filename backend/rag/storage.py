@@ -10,8 +10,8 @@ from typing import Any
 
 from raganything import RAGAnything
 
-from backend.config import RAG_STORAGE_DIR
 from backend.core.ids import safe_document_id, safe_document_key, same_document_file
+from backend.core.user_context import current_rag_storage_dir
 from backend.core.paths import (
     document_storage_dir,
     is_relative_to_path,
@@ -103,7 +103,7 @@ def set_lightrag_default_workspace(workspace: str) -> None:
 
 def ensure_document_storage_reset(document_id: str) -> Path:
     normalized_document_id = safe_document_id(document_id)
-    storage_root = (RAG_STORAGE_DIR / "documents").resolve(strict=False)
+    storage_root = (current_rag_storage_dir() / "documents").resolve(strict=False)
     storage_dir = document_storage_dir(normalized_document_id)
     resolved_storage_dir = storage_dir.resolve(strict=False)
     if not is_relative_to_path(resolved_storage_dir, storage_root):
@@ -116,17 +116,21 @@ def ensure_document_storage_reset(document_id: str) -> Path:
         storage_dir,
     )
     if storage_dir.exists():
-        shutil.rmtree(storage_dir)
-    storage_exists_after_delete = storage_dir.exists()
+        # LightRAG registers this snapshot in the shared configuration anchor.
+        # Rebuilding an index must keep its identity and lock inode intact.
+        for child in storage_dir.iterdir():
+            if child.name in {"kv_workspace_config.json", ".lightrag_storage.lock"}:
+                continue
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
     logger.info(
-        "process_clean_storage_done document_id=%s safe_document_key=%s storage_dir=%s storage_exists_after_delete=%s",
+        "process_clean_storage_done document_id=%s safe_document_key=%s storage_dir=%s",
         normalized_document_id,
         safe_document_key(normalized_document_id),
         storage_dir,
-        str(storage_exists_after_delete).lower(),
     )
-    if storage_exists_after_delete:
-        raise RuntimeError(f"Failed to delete document storage: {storage_dir}")
 
     clear_lightrag_shared_workspace(lightrag_workspace(normalized_document_id))
     storage_dir.mkdir(parents=True, exist_ok=True)

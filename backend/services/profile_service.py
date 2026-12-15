@@ -19,6 +19,7 @@ from backend.prompts.templates import (
     agents_md_for_level,
     normalize_answer_level,
 )
+from backend.core.user_context import get_current_user
 from backend.storage.sqlite import metadata_connection
 
 DEFAULT_PROFILE_ID = "default"
@@ -134,9 +135,10 @@ def build_prompt_context(profile: UserProfile, level: str | None = None) -> str:
 
 def _create_default_profile() -> UserProfile:
     now = _utc_now()
+    user = get_current_user()
     data: dict[str, Any] = {
         "id": DEFAULT_PROFILE_ID,
-        "display_name": "Default Learner",
+        "display_name": user.display_name if user else "Default Learner",
         "role": "student",
         "education_level": "undergraduate",
         "major": None,

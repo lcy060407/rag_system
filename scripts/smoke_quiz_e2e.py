@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import shutil
 import sys
 from pathlib import Path
@@ -16,7 +15,6 @@ def main() -> None:
     smoke_dir = REPO_ROOT / ".cache" / "smoke-quiz-e2e"
     shutil.rmtree(smoke_dir, ignore_errors=True)
     smoke_dir.mkdir(parents=True, exist_ok=True)
-    os.environ["ENABLE_LLM_QUIZ"] = "false"
 
     import backend.storage.sqlite as sqlite_storage
 
@@ -45,6 +43,21 @@ def main() -> None:
         submit_quiz,
     )
 
+    # This smoke test exercises persistence/grading with explicit model fixtures.
+    # Real model quality is covered by smoke_quiz_live.py, never by template fallback.
+    from backend.services import quiz_service
+    from backend.schemas import QuizQuestion, QuizChoice
+
+    async def fixture_questions(sources, count, **kwargs):
+        return [QuizQuestion(
+            id=f"fixture_{index}", question_type="single", knowledge_point="测试知识点",
+            prompt=f"离线链路测试题 {index + 1}",
+            choices=[QuizChoice(id="A", text="测试正确项"), QuizChoice(id="B", text="测试错误项")],
+            correct_choice_id="A", explanation="离线测试解析",
+            source_message_ids=[sources[0].id], source_excerpt=sources[0].content,
+        ) for index in range(count)]
+
+    quiz_service._generate_questions_with_llm = fixture_questions
     try:
         conversation = create_conversation(
             ConversationCreate(
@@ -214,7 +227,7 @@ def main() -> None:
                 for question in session.questions[1:]
             ],
         ]
-        result = submit_quiz(session.id, QuizSubmitRequest(answers=answers))
+        result = asyncio.run(submit_quiz(session.id, QuizSubmitRequest(answers=answers)))
         assert result.total_count == 3
         assert result.correct_count == 2
 

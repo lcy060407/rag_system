@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import random
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 from typing import Any
 
 from fastapi import HTTPException
@@ -40,6 +42,8 @@ from backend.prompts.templates import (
     build_quiz_prompt,
 )
 
+
+logger = logging.getLogger("api_server.quiz")
 
 CHOICE_IDS = ("A", "B", "C", "D")
 MESSAGE_ID_PATTERN = re.compile(r"\bmsg_[A-Za-z0-9._:-]+\b")
@@ -97,6 +101,8 @@ async def generate_quiz(payload: QuizGenerateRequest) -> QuizSession:
     count = _quiz_count(payload.count)
     question_types = _normalize_question_types(payload.question_types)
     difficulty = _normalize_difficulty(payload.difficulty)
+    if len(question_types) > count:
+        raise HTTPException(status_code=422, detail="所选题型数不能超过题目数量。")
     sources, title, source_conversation_id = _resolve_quiz_sources(payload)
     if not sources:
         raise HTTPException(
@@ -106,16 +112,6 @@ async def generate_quiz(payload: QuizGenerateRequest) -> QuizSession:
     questions = await _generate_questions_with_llm(
         sources, count, question_types=question_types, difficulty=difficulty
     )
-    if len(questions) < count:
-        fallback = _fallback_questions(sources, count)
-        existing_prompts = {question.prompt for question in questions}
-        questions.extend(
-            question for question in fallback if question.prompt not in existing_prompts
-        )
-    questions = questions[:count]
-    if len(questions) < count:
-        raise HTTPException(status_code=400, detail="当前材料还不足以生成小测验。")
-
     questions = _attach_related_images_to_questions(questions, sources)
     questions = [_randomize_choices(question) for question in questions]
     profile_id = _profile_id()
@@ -548,6 +544,8 @@ def _matching_conversation_ids(document_ids: list[str]) -> set[str]:
 
 def _wrong_question_source_text(row: dict[str, Any]) -> str:
     prompt = _required_text(row.get("prompt"))
+    if _is_template_question(prompt):
+        return ""
     choices = _choices_from_json(row.get("choices_json"))
     correct_choice_id = _required_text(row.get("correct_choice_id"))
     selected_choice_id = _required_text(row.get("selected_choice_id"))
@@ -572,6 +570,8 @@ def _wrong_question_source_text(row: dict[str, Any]) -> str:
 
 
 def _quiz_question_source_text(question: QuizQuestion) -> str:
+    if _is_template_question(question.prompt):
+        return ""
     correct_choice = next(
         (choice.text for choice in question.choices if choice.id == question.correct_choice_id),
         question.correct_choice_id,
@@ -753,26 +753,130 @@ async def _generate_questions_with_llm(
     difficulty: str = "mixed",
 ) -> list[QuizQuestion]:
     if not as_bool(os.getenv("ENABLE_LLM_QUIZ"), True):
-        return []
-    try:
-        from backend.rag.factory import build_model_functions
+        raise HTTPException(status_code=503, detail="模型出题服务未开启，未生成小测验。")
+    from backend.rag.factory import build_model_functions
 
-        llm_func, _vision_func = build_model_functions()
-        raw = await llm_func(
-            _quiz_prompt(sources, count, question_types, difficulty),
-            system_prompt=(
-                "你是严谨的中文助教，只能根据给定学习材料生成练习题。"
-                "必须返回合法 JSON，不要输出 Markdown。"
-            ),
-            temperature=0.2,
-        )
-        return _questions_from_llm_text(
-            response_content_to_text(raw),
-            count=count,
-            valid_message_ids={source.id for source in sources},
-        )
-    except Exception:
-        return []
+    types = question_types or ["single"]
+    request_id = _new_id("quizgen")
+    targets = {kind: count // len(types) + (index < count % len(types)) for index, kind in enumerate(types)}
+    accepted: list[QuizQuestion] = []
+    feedback = ""
+    for attempt in range(1, 4):
+        missing = {kind: total - sum(q.question_type == kind for q in accepted) for kind, total in targets.items()}
+        missing = {kind: total for kind, total in missing.items() if total}
+        needed = sum(missing.values())
+        prompt = _quiz_prompt(sources, needed, list(missing), difficulty)
+        prompt += "\n本次必须生成的题型及数量：" + json.dumps(missing, ensure_ascii=False)
+        if accepted:
+            prompt += "\n以下题目已通过校验，请勿重复，只补充剩余题目：" + json.dumps(
+                [q.prompt for q in accepted], ensure_ascii=False,
+            )
+        try:
+            llm_func, _vision_func = build_model_functions()
+            raw = await llm_func(
+                prompt + feedback,
+                system_prompt="你是严谨的中文助教，只能根据给定学习材料生成练习题。必须返回合法 JSON。",
+                temperature=0.2,
+                response_format=_quiz_response_format(list(missing), list(_quiz_source_passages(sources)), needed),
+                max_tokens=min(12000, 600 + needed * 900),
+            )
+        except Exception as exc:
+            logger.exception("Quiz model call failed request=%s attempt=%s", request_id, attempt)
+            raise HTTPException(status_code=503, detail=f"本地模型出题失败，请稍后重试。排查编号：{request_id}") from exc
+        errors: list[str] = []
+        try:
+            parsed = _decode_quiz_json(response_content_to_text(raw))
+            candidates = parsed.get("questions") if isinstance(parsed, dict) else None
+            if not isinstance(candidates, list) or not candidates:
+                raise ValueError(f"必须返回 {needed} 道题目")
+            for candidate in candidates:
+                try:
+                    kind = candidate.get("question_type") if isinstance(candidate, dict) else None
+                    if kind not in missing or missing[kind] == 0:
+                        raise ValueError("题型数量不符合本次要求")
+                    question = _questions_from_llm_text(
+                        json.dumps({"questions": [candidate]}, ensure_ascii=False), count=1,
+                        sources=sources[-12:], question_types=[kind], difficulty=difficulty,
+                    )[0]
+                    if any(SequenceMatcher(None, _question_key(question.prompt), _question_key(q.prompt)).ratio() >= 0.88 for q in accepted):
+                        raise ValueError("题干与已经通过的题目重复")
+                    accepted.append(question)
+                    missing[kind] -= 1
+                except ValueError as exc:
+                    errors.append(str(exc))
+            if len(accepted) == count:
+                logger.info("Quiz generated request=%s questions=%s attempts=%s types=%s", request_id, count, attempt, types)
+                return accepted
+            errors.append(f"仍缺少题型及数量：{ {kind: total for kind, total in missing.items() if total} }")
+        except ValueError as exc:
+            errors.append(str(exc))
+        logger.warning("Quiz output rejected request=%s attempt=%s accepted=%s/%s reason=%s", request_id, attempt, len(accepted), count, "; ".join(errors))
+        feedback = "\n上次输出的问题：" + "; ".join(errors) + "。只补充本次要求的题目。"
+    raise HTTPException(status_code=502, detail=f"暂时未能生成完整、可靠的小测验，未保存不完整题目。请稍后重试。排查编号：{request_id}")
+
+
+def _quiz_response_format(types: list[str], evidence_ids: list[str], count: int) -> dict[str, Any]:
+    variants = []
+    string = {"type": "string"}
+    strings = {"type": "array", "items": string}
+    for kind in types:
+        props = {
+            "question_type": {"type": "string", "enum": [kind]},
+            "difficulty": {"type": "string", "enum": ["easy", "medium", "hard"]},
+            "knowledge_point": string, "prompt": string, "explanation": string,
+            "source_evidence_ids": {"type": "array", "minItems": 1, "maxItems": 4,
+                                    "items": {"type": "string", "enum": evidence_ids}},
+        }
+        if kind in {"single", "multi", "judge"}:
+            props["choices"] = {"type": "array", "minItems": 2 if kind == "judge" else 4,
+                "maxItems": 2 if kind == "judge" else 5, "items": {"type": "object",
+                "properties": {"id": {"type": "string", "enum": list("ABCDE")}, "text": string},
+                "required": ["id", "text"], "additionalProperties": False}}
+            if kind == "multi":
+                props["correct_choice_ids"] = {"type": "array", "minItems": 2, "maxItems": 5,
+                    "items": {"type": "string", "enum": list("ABCDE")}}
+            else:
+                props["correct_choice_id"] = {"type": "string", "enum": list("AB" if kind == "judge" else "ABCDE")}
+        elif kind == "fill":
+            props["standard_answers"] = {**strings, "minItems": 1, "maxItems": 6}
+        else:
+            props["reference_answer"] = string
+            props["scoring_points"] = {**strings, "minItems": 1, "maxItems": 8}
+        variants.append({"type": "object", "properties": props, "required": list(props), "additionalProperties": False})
+    schema = {"type": "object", "properties": {"questions": {"type": "array", "minItems": count,
+        "maxItems": count, "items": {"anyOf": variants}}}, "required": ["questions"], "additionalProperties": False}
+    return {"type": "json_schema", "json_schema": {"name": "quiz", "strict": True, "schema": schema}}
+
+
+def _decode_quiz_json(text: str) -> Any:
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+    # Repair only literal backslashes in JSON strings; never invent answers or complete truncated JSON.
+    latex_commands = set("begin beta bar bmatrix big bigg boldsymbol boxed binom bf frac forall right rho rangle rceil rfloor rm theta tau times text textbf textit textrm tfrac tan tanh to top triangle tilde tbinom nu nabla neq neg not notin underline underbrace underset upsilon".split())
+    def repair_string(match: re.Match) -> str:
+        token = match.group(0)
+        result = []
+        index = 0
+        while index < len(token):
+            char = token[index]
+            if char == "\\" and index + 1 < len(token):
+                following = token[index + 1]
+                command = re.match(r"[A-Za-z]+", token[index + 1:])
+                if following not in '\\"/bfnrtu' or (command and command.group(0) in latex_commands):
+                    result.append("\\\\")
+                    index += 1
+                    continue
+                result.append(token[index:index + 2])
+                index += 2
+                continue
+            result.append(char)
+            index += 1
+        return "".join(result)
+    cleaned = re.sub(r'"(?:\\.|[^"\\])*"', repair_string, cleaned)
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"JSON 格式错误：{exc.msg}，行 {exc.lineno} 列 {exc.colno}") from exc
+
 
 def _quiz_prompt(
     sources: list[QuizSource],
@@ -780,34 +884,128 @@ def _quiz_prompt(
     question_types: list[str] | None = None,
     difficulty: str = "mixed",
 ) -> str:
-    material = "\n".join(
-        f"[{source.id}][{source.role}] {_clip(source.content, 700)}"
-        for source in sources[-12:]
+    selected = sources[-12:]
+    passages = _quiz_source_passages(selected)
+    material = "\n\n".join(
+        f"[{source.id}][{source.role}]\n" + "\n".join(
+            f"[{key}] {text}" for key, (source_id, text) in passages.items()
+            if source_id == source.id
+        )
+        for source in selected
     )
     return build_quiz_prompt(material, count, question_types, difficulty)
+
+
+def _quiz_source_passages(sources: list[QuizSource]) -> dict[str, tuple[str, str]]:
+    selected = sources[-12:]
+    budget = 12000 // max(1, len(selected))
+    passages: dict[str, tuple[str, str]] = {}
+    for source in selected:
+        for line in source.content[:budget].splitlines():
+            if line.strip():
+                passages[f"E{len(passages) + 1}"] = (source.id, line.strip())
+    return passages
+
+
+def _evidence_text(text: str) -> str:
+    # Markdown emphasis and internal citation markers are presentation, not evidence.
+    text = re.sub(r"\[\[(?:doc|chunk)[^\]]+\]\]", "", text)
+    text = re.sub(r"(?m)^\s*(?:[-*+]|\d+[.)、])\s+", "", text)
+    return "".join(text.replace("**", "").replace("`", "").split())
+
+
+def _question_key(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text).lower()
 
 
 def _questions_from_llm_text(
     text: str,
     *,
     count: int,
-    valid_message_ids: set[str],
+    sources: list[QuizSource],
+    question_types: list[str],
+    difficulty: str = "mixed",
 ) -> list[QuizQuestion]:
-    parsed = _parse_json_object(text)
+    parsed = _decode_quiz_json(text)
     raw_questions = parsed.get("questions") if isinstance(parsed, dict) else None
-    if not isinstance(raw_questions, list):
-        return []
-
+    if not isinstance(raw_questions, list) or len(raw_questions) != count:
+        raise ValueError(f"必须恰好返回 {count} 道题目")
+    source_map = {source.id: source.content for source in sources}
+    passages = _quiz_source_passages(sources)
     questions: list[QuizQuestion] = []
-    for raw_question in raw_questions:
+    for index, raw_question in enumerate(raw_questions, 1):
         if not isinstance(raw_question, dict):
-            continue
-        question = _normalize_question(raw_question, valid_message_ids)
-        if question:
-            questions.append(question)
-        if len(questions) >= count:
-            break
+            raise ValueError(f"第 {index} 题结构无效")
+        evidence_ids = raw_question.get("source_evidence_ids")
+        if evidence_ids is not None:
+            if not isinstance(evidence_ids, list) or not 1 <= len(evidence_ids) <= 4 or any(
+                not isinstance(key, str) or key not in passages for key in evidence_ids
+            ):
+                raise ValueError(f"第 {index} 题必须选择所引用材料中真实存在的 1 至 4 个依据编号")
+            raw_question = {**raw_question, "source_message_ids": list(dict.fromkeys(passages[key][0] for key in evidence_ids))}
+        question = _normalize_question(raw_question, set(source_map))
+        if not question:
+            raise ValueError(f"第 {index} 题缺少有效题干、选项或答案")
+        if raw_question.get("question_type") not in question_types:
+            raise ValueError(f"第 {index} 题不属于所选题型")
+        if difficulty != "mixed" and raw_question.get("difficulty") != difficulty:
+            raise ValueError(f"第 {index} 题难度不符合要求")
+        if not question.knowledge_point or not question.explanation:
+            raise ValueError(f"第 {index} 题缺少知识点或解析")
+        # Inspect raw strings before whitespace normalization hides JSON's \t / \b escapes.
+        rendered_parts = [raw_question.get(key) for key in ("prompt", "explanation", "reference_answer")]
+        for key in ("standard_answers", "scoring_points"):
+            if isinstance(raw_question.get(key), list):
+                rendered_parts.extend(raw_question[key])
+        if isinstance(raw_question.get("choices"), list):
+            rendered_parts.extend(choice.get("text") for choice in raw_question["choices"] if isinstance(choice, dict))
+        rendered_text = " ".join(part for part in rendered_parts if isinstance(part, str))
+        if re.search(r"[\x00-\x09\x0b-\x1f]", rendered_text):
+            raise ValueError(f"第 {index} 题包含异常控制字符，请正确转义 LaTeX 反斜杠")
+        # Passage identifiers belong to provenance, not the displayed question or analysis.
+        for field in ("prompt", "explanation", "reference_answer"):
+            setattr(question, field, re.sub(r"\s*\[E\d+\]|(?<=[料据源])\s*E\d+(?!\d)", "", getattr(question, field)))
+        for choice in question.choices:
+            choice.text = re.sub(r"\s*\[E\d+\]|(?<=[料据源])\s*E\d+(?!\d)", "", choice.text)
+        refs = raw_question.get("source_message_ids")
+        if not refs or not isinstance(refs, list) or any(str(ref) not in source_map for ref in refs):
+            raise ValueError(f"第 {index} 题缺少有效来源 ID")
+        if evidence_ids is not None:
+            # Copy evidence on the server so the model cannot rewrite formulae or values.
+            excerpt = "\n\n".join(passages[key][1] for key in dict.fromkeys(evidence_ids))
+        else:
+            excerpt = str(raw_question.get("source_excerpt") or "").strip()
+        quotes = [_evidence_text(part) for part in re.split(r"(?:\.{3,}|…+)", excerpt) if part.strip()]
+        if sum(map(len, quotes)) < 12 or (evidence_ids is None and any(
+            len(quote) < 4 or not any(quote in _evidence_text(source_map[str(ref)]) for ref in refs)
+            for quote in quotes
+        )):
+            raise ValueError(f"第 {index} 题的 source_excerpt 必须逐字摘录来源中的完整依据（至少 12 字）")
+        question.source_excerpt = excerpt
+        if _is_template_question(question.prompt + " " + " ".join(c.text for c in question.choices)):
+            raise ValueError(f"第 {index} 题是无效的复习模板，需考查具体学科知识")
+        key = _question_key(question.prompt)
+        if any(SequenceMatcher(None, key, _question_key(q.prompt)).ratio() >= 0.88 for q in questions):
+            raise ValueError(f"第 {index} 题与前面的题目重复")
+        choices = question.choices
+        if question.question_type in {"single", "multi"} and (
+            len(choices) < 4 or len({c.id for c in choices}) != len(choices)
+            or len({_evidence_text(c.text).casefold() for c in choices}) != len(choices)
+        ):
+            raise ValueError(f"第 {index} 题需要至少 4 个互不重复的选项")
+        if question.question_type == "fill" and len(re.findall(r"【\d+】", question.prompt)) != len(question.standard_answers):
+            raise ValueError(f"第 {index} 题空位与标准答案数量不一致")
+        questions.append(question)
+    if set(q.question_type for q in questions) != set(question_types):
+        raise ValueError("每种所选题型必须至少生成一道题")
     return questions
+
+
+def _is_template_question(text: str) -> bool:
+    return any(term in text for term in (
+        "哪一项最符合应掌握的核心结论", "应该优先记住哪一点", "哪一项最贴近材料内容",
+        "应该脱离材料", "不需要理解条件和推理", "材料没有提供任何可复习的信息",
+    ))
 
 
 def _normalize_question(
@@ -933,174 +1131,9 @@ def _normalize_difficulty(value: Any) -> str:
 def _randomize_choices(question: QuizQuestion) -> QuizQuestion:
     if question.question_type not in {"single", "multi"} or len(question.choices) < 3:
         return question
-    shuffled = list(question.choices)
-    random.shuffle(shuffled)
-    new_ids = "ABCDE"
-    id_map: dict[str, str] = {}
-    new_choices: list[QuizChoice] = []
-    for index, choice in enumerate(shuffled):
-        new_id = new_ids[index]
-        id_map[choice.id] = new_id
-        new_choices.append(QuizChoice(id=new_id, text=choice.text))
-    data = _model_dump(question)
-    data["choices"] = [_model_dump(choice) for choice in new_choices]
-    data["correct_choice_id"] = id_map.get(
-        question.correct_choice_id, question.correct_choice_id
-    )
-    data["correct_choice_ids"] = [
-        id_map.get(item, item) for item in question.correct_choice_ids
-    ]
-    return QuizQuestion(**data)
-
-async def _grade_answer(
-    question: QuizQuestion,
-    answer: QuizSubmitAnswer | None,
-) -> QuizQuestionResult:
-    selected_choice_id = answer.selected_choice_id if answer else None
-    selected_choice_ids = list(answer.selected_choice_ids) if answer else []
-    text_answer = answer.text_answer if answer else None
-
-    if question.question_type == "multi":
-        is_correct = bool(selected_choice_ids) and set(selected_choice_ids) == set(
-            question.correct_choice_ids
-        )
-        return QuizQuestionResult(
-            question=question,
-            selected_choice_ids=selected_choice_ids,
-            is_correct=is_correct,
-            correct_choice_id=question.correct_choice_id,
-            explanation=question.explanation,
-        )
-    if question.question_type in {"single", "judge"}:
-        is_correct = (
-            bool(selected_choice_id)
-            and selected_choice_id == question.correct_choice_id
-        )
-        return QuizQuestionResult(
-            question=question,
-            selected_choice_id=selected_choice_id,
-            is_correct=is_correct,
-            correct_choice_id=question.correct_choice_id,
-            explanation=question.explanation,
-        )
-    if question.question_type == "fill":
-        is_correct = _fill_answer_matches(text_answer, question.standard_answers)
-        return QuizQuestionResult(
-            question=question,
-            text_answer=text_answer,
-            is_correct=is_correct,
-            explanation=question.explanation,
-        )
-    grading = await _grade_subjective(question, text_answer or "")
-    return QuizQuestionResult(
-        question=question,
-        text_answer=text_answer,
-        is_correct=None,
-        score=grading.get("score"),
-        explanation=question.explanation,
-        grading_feedback=grading,
-    )
-
-def _normalize_fill_text(text: str) -> str:
-    text = str(text or "").strip().lower()
-    for old, new in (("（", "("), ("）", ")"), ("，", ","), ("。", ".")):
-        text = text.replace(old, new)
-    return "".join(text.split())
-
-def _fill_answer_matches(
-    text_answer: str | None,
-    standard_answers: list[str],
-) -> bool:
-    if not text_answer:
-        return False
-    parts = [p for p in re.split(r"[;；\n]+", text_answer) if p.strip()]
-    if len(parts) < len(standard_answers):
-        parts = [text_answer]
-    normalized_parts = [_normalize_fill_text(part) for part in parts]
-    for index, standard in enumerate(standard_answers):
-        accepted = [
-            _normalize_fill_text(item)
-            for item in str(standard).split("|")
-            if item.strip()
-        ]
-        student = normalized_parts[index] if index < len(normalized_parts) else ""
-        if student not in accepted:
-            return False
-    return True
-
-async def _grade_subjective(
-    question: QuizQuestion,
-    student_answer: str,
-) -> dict[str, Any]:
-    fallback: dict[str, Any] = {
-        "score": None,
-        "matched_points": [],
-        "missed_points": [],
-        "error_analysis": "",
-        "suggestion": "",
-        "grading_error": True,
-    }
-    if not student_answer.strip():
-        return {
-            **fallback,
-            "score": 0,
-            "error_analysis": "未作答。",
-            "grading_error": False,
-        }
-    if not as_bool(os.getenv("ENABLE_LLM_QUIZ"), True):
-        return fallback
-    try:
-        from backend.rag.factory import build_model_functions
-
-        llm_func, _vision_func = build_model_functions()
-        raw = await llm_func(
-            SUBJECTIVE_GRADING_PROMPT.format(
-                prompt=question.prompt,
-                reference_answer=question.reference_answer,
-                scoring_points="；".join(question.scoring_points),
-                student_answer=student_answer,
-            ),
-            system_prompt=(
-                "你是严格但公正的中文助教。必须返回合法 JSON，不要输出 Markdown。"
-            ),
-            temperature=0,
-        )
-        parsed = _parse_json_object(response_content_to_text(raw))
-        score = parsed.get("score")
-        try:
-            score = max(0, min(100, int(score)))
-        except (TypeError, ValueError):
-            score = None
-        return {
-            "score": score,
-            "matched_points": [
-                str(item) for item in parsed.get("matched_points") or []
-            ][:8],
-            "missed_points": [
-                str(item) for item in parsed.get("missed_points") or []
-            ][:8],
-            "error_analysis": str(parsed.get("error_analysis") or ""),
-            "suggestion": str(parsed.get("suggestion") or ""),
-        }
-    except Exception:
-        return fallback
-
-def _normalize_question_types(value: Any) -> list[str]:
-    if not isinstance(value, list):
-        return ["single"]
-    result: list[str] = []
-    for item in value:
-        text = str(item or "").strip()
-        if text in VALID_QUIZ_TYPES and text not in result:
-            result.append(text)
-    return result or ["single"]
-
-def _normalize_difficulty(value: Any) -> str:
-    text = str(value or "mixed").strip()
-    return text if text in {"easy", "medium", "hard", "mixed"} else "mixed"
-
-def _randomize_choices(question: QuizQuestion) -> QuizQuestion:
-    if question.question_type not in {"single", "multi"} or len(question.choices) < 3:
+    # Keep labels stable when the question or explanation refers to an option letter.
+    labeled_text = " ".join([question.prompt, question.explanation, *(c.text for c in question.choices)])
+    if re.search(r"(?<![A-Za-z])[A-E](?![A-Za-z])", labeled_text):
         return question
     shuffled = list(question.choices)
     random.shuffle(shuffled)
@@ -1256,44 +1289,6 @@ async def _grade_subjective(
 
 
 
-def _fallback_questions(sources: list[QuizSource], count: int) -> list[QuizQuestion]:
-    pairs = _source_pairs(sources)
-    if not pairs:
-        pairs = [(sources[index], sources[index]) for index in range(len(sources))]
-
-    templates = (
-        "根据材料“{focus}”，哪一项最符合应掌握的核心结论？",
-        "复习这条材料“{focus}”时，应该优先记住哪一点？",
-        "如果把“{focus}”整理成复习卡片，哪一项最贴近材料内容？",
-    )
-    questions: list[QuizQuestion] = []
-    for index in range(count):
-        prompt_source, answer_source = pairs[index % len(pairs)]
-        focus = _clip(prompt_source.content, 70)
-        answer = _clip(answer_source.content, 180)
-        correct_text = _answer_choice_text(answer)
-        source_message_ids = []
-        for source_id in (prompt_source.id, answer_source.id):
-            if source_id not in source_message_ids:
-                source_message_ids.append(source_id)
-        questions.append(
-            QuizQuestion(
-                id=_new_id("qq"),
-                prompt=templates[index % len(templates)].format(focus=focus),
-                choices=[
-                    QuizChoice(id="A", text=correct_text),
-                    QuizChoice(id="B", text="应该脱离材料，直接猜测一个新的结论。"),
-                    QuizChoice(id="C", text="只需要记住关键词，不需要理解条件和推理。"),
-                    QuizChoice(id="D", text="材料没有提供任何可复习的信息。"),
-                ],
-                correct_choice_id="A",
-                explanation=f"正确项来自学习材料：{correct_text}",
-                source_message_ids=source_message_ids,
-            )
-        )
-    return questions
-
-
 def _attach_related_images_to_questions(
     questions: list[QuizQuestion],
     sources: list[QuizSource],
@@ -1340,26 +1335,6 @@ def _related_images_for_source_ids(
             if len(related_images) >= 6:
                 return related_images
     return related_images
-
-
-def _source_pairs(sources: list[QuizSource]) -> list[tuple[QuizSource, QuizSource]]:
-    pairs: list[tuple[QuizSource, QuizSource]] = []
-    pending_user = None
-    for source in sources:
-        if source.role == "user":
-            pending_user = source
-            continue
-        if source.role == "assistant" and pending_user is not None:
-            pairs.append((pending_user, source))
-            pending_user = None
-    return pairs
-
-
-def _answer_choice_text(text: str) -> str:
-    normalized = _clip(_strip_markdown(text), 180)
-    if not normalized:
-        return "应回到材料中的定义、步骤或结论进行复习。"
-    return normalized
 
 
 def _parse_json_object(text: str) -> dict[str, Any]:
@@ -1573,14 +1548,6 @@ def _normalize_document_ids(value: Any) -> list[str]:
             result.append(document_id)
             seen.add(document_id)
     return result
-
-
-def _strip_markdown(text: str) -> str:
-    text = re.sub(r"`{1,3}[^`]*`{1,3}", " ", text)
-    text = re.sub(r"!\[[^\]]*\]\([^)]+\)", " ", text)
-    text = re.sub(r"\[[^\]]+\]\([^)]+\)", " ", text)
-    text = re.sub(r"[*_>#-]+", " ", text)
-    return " ".join(text.split())
 
 
 def _clip(value: Any, limit: int) -> str:

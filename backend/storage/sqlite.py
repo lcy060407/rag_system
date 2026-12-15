@@ -5,6 +5,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from backend.config import APP_DATA_DIR, METADATA_DB_PATH
+from backend.core.user_context import (
+    current_app_data_dir,
+    current_metadata_db_path,
+    get_current_user,
+)
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS user_profiles (
@@ -99,6 +104,29 @@ CREATE INDEX IF NOT EXISTS idx_conversations_profile_updated
 
 CREATE INDEX IF NOT EXISTS idx_conversation_messages_conversation_created
     ON conversation_messages(conversation_id, created_at);
+
+CREATE TABLE IF NOT EXISTS chat_requests (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    user_message_id TEXT NOT NULL,
+    assistant_message_id TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    answer TEXT NOT NULL DEFAULT '',
+    sources_json TEXT NOT NULL DEFAULT '[]',
+    images_json TEXT NOT NULL DEFAULT '[]',
+    evidence_json TEXT NOT NULL DEFAULT '[]',
+    response_json TEXT,
+    error TEXT,
+    error_status INTEGER,
+    revision INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(conversation_id, user_message_id)
+);
+CREATE INDEX IF NOT EXISTS idx_chat_requests_conversation
+    ON chat_requests(conversation_id, created_at);
 
 CREATE TABLE IF NOT EXISTS user_memories (
     id TEXT PRIMARY KEY,
@@ -208,10 +236,18 @@ CREATE INDEX IF NOT EXISTS idx_wrong_questions_profile_reviewed
 """
 
 
+def _active_metadata_db_path():
+    # The legacy fallback is intentionally limited to tests and offline maintenance.
+    # Every production business request has a user installed by auth middleware.
+    return current_metadata_db_path() if get_current_user() else METADATA_DB_PATH
+
+
 def init_metadata_db() -> None:
-    APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(METADATA_DB_PATH) as connection:
+    data_dir = current_app_data_dir() if get_current_user() else APP_DATA_DIR
+    data_dir.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(_active_metadata_db_path(), timeout=30) as connection:
         connection.executescript(SCHEMA_SQL)
+        _ensure_column(connection, "chat_requests", "error_status", "INTEGER")
         _ensure_column(connection, "user_profiles", "agents_md", "TEXT")
         _ensure_column(connection, "user_memories", "scope_type", "TEXT DEFAULT 'global'")
         _ensure_column(connection, "user_memories", "scope_id", "TEXT")
@@ -254,8 +290,10 @@ def _ensure_column(
 @contextmanager
 def metadata_connection() -> Iterator[sqlite3.Connection]:
     init_metadata_db()
-    connection = sqlite3.connect(METADATA_DB_PATH)
+    connection = sqlite3.connect(_active_metadata_db_path(), timeout=30)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 30000")
     try:
         yield connection
         connection.commit()

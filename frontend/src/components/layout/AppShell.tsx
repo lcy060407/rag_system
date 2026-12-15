@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { useAuth } from "@/features/auth/AuthProvider";
 
 type AppShellProps = {
   children: ReactNode;
@@ -87,8 +88,20 @@ function isLeafActive(pathname: string, href: string) {
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
+  const { user, logout } = useAuth();
   const qaActive = QA_CHILDREN.some((item) => isLeafActive(pathname, item.href));
   const [qaOpen, setQaOpen] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <main className="app-shell">
@@ -158,6 +171,26 @@ export function AppShell({ children }: AppShellProps) {
           })}
         </nav>
 
+        <div className="account-block">
+          <div className="account-meta" title={`${user.display_name}（${user.username}）`}>
+            <strong>{user.display_name}</strong>
+            <span>{user.role === "admin" ? "网站管理员" : "注册用户"}</span>
+          </div>
+          <button
+            type="button"
+            className="logout-button"
+            onClick={signOut}
+            disabled={signingOut}
+            aria-label="退出登录"
+            title="退出登录"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10 17l5-5-5-5M15 12H3" />
+              <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
+            </svg>
+            <span>{signingOut ? "正在退出" : "退出登录"}</span>
+          </button>
+        </div>
       </aside>
 
       <div className="app-main">{children}</div>

@@ -656,7 +656,7 @@ def match_image_entry(
 
 def image_keys(raw_path: str, content_root: Path | None = None) -> list[str]:
     keys: list[str] = []
-    path = Path(raw_path)
+    path = Path(raw_path.replace("\\", "/"))
     candidates = [path]
     if content_root is not None and not path.is_absolute():
         candidates.append(content_root / path)

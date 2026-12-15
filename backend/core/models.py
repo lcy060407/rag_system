@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 from backend.constants import DocumentState
-from backend.schemas import SourceItem
 
 @dataclass
 class StorageReadiness:
@@ -23,21 +22,6 @@ class DocumentChatContext:
     status: DocumentState
     storage_dir: Path
     readiness: StorageReadiness
-
-
-@dataclass
-class DocumentAnswer:
-    document_id: str
-    name: str
-    status: DocumentState
-    storage_dir: Path
-    answer: str
-    sources: list[SourceItem]
-    vlm_image_paths: list[str]
-    fallback_used: bool
-    answer_source_path: str
-    prompt_template_used: str
-    timings: dict[str, float]
 
 
 @dataclass(frozen=True)

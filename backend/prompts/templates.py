@@ -207,7 +207,7 @@ DIFFICULTY_INSTRUCTIONS = {
 VALID_QUIZ_TYPES = tuple(QUIZ_TYPE_INSTRUCTIONS.keys())
 VALID_DIFFICULTIES = ("easy", "medium", "hard", "mixed")
 
-QUIZ_JSON_FORMAT = """
+QUIZ_JSON_FORMAT = r"""
 返回 JSON（不要输出 Markdown 代码块标记），格式为：
 {
   "questions": [
@@ -215,15 +215,15 @@ QUIZ_JSON_FORMAT = """
       "question_type": "题型，必须是要求的题型之一",
       "difficulty": "easy/medium/hard",
       "knowledge_point": "该题考查的知识点名称",
-      "prompt": "题干",
-      "choices": [{"id": "A", "text": "选项"}],   // 仅选择/判断题
-      "correct_choice_id": "A",                    // 仅单选/判断题
-      "correct_choice_ids": ["A", "C"],            // 仅多选题
-      "standard_answers": ["答案1|同义表述"],        // 仅填空题
-      "reference_answer": "参考答案",               // 仅计算/简答/论述题
-      "scoring_points": ["得分点1", "得分点2"],      // 仅计算/简答/论述题
+      "prompt": "题干（公式示例：$\\omega = 2\\pi f$）",
+      "choices": [{"id": "A", "text": "选项"}],
+      "correct_choice_id": "A",
+      "correct_choice_ids": ["A", "C"],
+      "standard_answers": ["答案1|同义表述"],
+      "reference_answer": "参考答案",
+      "scoring_points": ["得分点1", "得分点2"],
       "explanation": "解析",
-      "source_message_ids": ["材料id"]
+      "source_evidence_ids": ["E1"]
     }
   ]
 }
@@ -265,8 +265,16 @@ def build_quiz_prompt(
 - 只考查学习材料中已经出现的信息，不引入外部事实。
 - 不要考查用户要求生成几道题、输出格式、用户偏好、界面设置、操作习惯、记忆状态或本系统功能。
 - 如果材料来自历史 quiz 或错题记录，应围绕其中的学科知识重新出题，不要考"这条历史记录写了什么"。
+- 必须恰好生成指定数量，每种所选题型至少一道，不得出现未选题型。
+- 题干应考查不同的具体概念、应用或推理，避免重复改写同一道题。
+- 禁止用“应该记住什么”“复习卡片”等空泛模板。干扰项必须是同一知识领域的合理误解，不能用“脱离材料猜测”等荒谬选项。
+- 从材料各段选取不同知识点，不要只使用开头。
 - explanation 要说明正确答案为什么对，并指出它对应的材料依据。
-- source_message_ids 只能使用学习材料中出现过的 id。
+- source_evidence_ids 必须选择所引用材料中实际存在的 1 至 4 个依据编号（如 E1），应覆盖解题的关键依据；后端会直接提取对应原文，不要重新抄写原文。
+- 题干和解析不要展示内部来源 ID、chunk 编号或 E1 等依据编号；编号只放入 source_message_ids 和 source_evidence_ids。
+- JSON 字符串中的 LaTeX 反斜杠必须正确转义。
+- 来源由后端根据 source_evidence_ids 自动绑定，无需填写 source_message_ids。
+- 只返回当前题型需要的字段，严格遵循接口给定的 JSON Schema。
 {QUIZ_JSON_FORMAT}
 学习材料：
 {material}

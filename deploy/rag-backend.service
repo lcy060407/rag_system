@@ -1,0 +1,15 @@
+[Unit]
+Description=Local RAG FastAPI backend
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/apps/rag_system
+Environment="PATH=%h/apps/rag_system/.venv/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=%h/apps/rag_system/.venv/bin/python -m uvicorn api_server:app --host 127.0.0.1 --port 8000 --workers 1 --timeout-graceful-shutdown 15
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

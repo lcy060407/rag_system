@@ -9,6 +9,7 @@ import type {
   WarmupResponse,
 } from "@/types/api";
 import type { DocumentSummary } from "@/types/document";
+import { AUTH_EXPIRED_EVENT, getAuthToken } from "./authStorage";
 import { parseApiError } from "./errors";
 
 const API_BASE_URL =
@@ -21,14 +22,28 @@ export function getApiUrl(pathOrUrl: string) {
   return `${API_BASE_URL}${normalizedPath}`;
 }
 
+export async function authorizedFetch(path: string, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  if (!(init?.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  const token = getAuthToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(getApiUrl(path), { ...init, headers });
+  if (
+    response.status === 401 &&
+    token &&
+    !path.startsWith("/api/auth/login") &&
+    !path.startsWith("/api/auth/register")
+  ) {
+    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  }
+  return response;
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(getApiUrl(path), {
-    ...init,
-    headers: {
-      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...init?.headers,
-    },
-  });
+  const response = await authorizedFetch(path, init);
 
   if (!response.ok) {
     if (process.env.NODE_ENV !== "production") {

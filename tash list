@@ -1,0 +1,152 @@
+warning: in the working copy of '.agents/skills/your-frontend-skill/SKILL.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.github/ISSUE_TEMPLATE/bug_report.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.github/ISSUE_TEMPLATE/config.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.github/ISSUE_TEMPLATE/feature_request.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.github/ISSUE_TEMPLATE/question.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.github/dependabot.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.github/pull_request_template.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.github/workflows/linting.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.pre-commit-config.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'LICENSE', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'MANIFEST.in', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'api_server.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/cache.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/chat.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/conversations.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/documents.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/file_manager.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/health.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/images.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/memory.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/profile.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/api/quizzes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/config.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/constants.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/core/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/core/ids.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/core/models.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/core/paths.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/core/runtime.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/core/text.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/prompts/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/prompts/memory_context.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/prompts/query_builder.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/prompts/templates.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/rag/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/rag/embedding.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/rag/factory.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/rag/readiness.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/rag/rerank.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/rag/storage.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/schemas.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/ability_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/cache_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/citation_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/conversation_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/document_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/feedback_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/file_manager_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/image_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/memory_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/personalization_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/processing_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/profile_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/quiz_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/retrieval_service.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/services/source_utils.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/storage/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/storage/sqlite.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/batch_processing.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/context_aware_processing.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/enhanced_markdown.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/offline_setup.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'examples/image_format_test.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'examples/office_document_test.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'examples/text_format_test.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/AGENTS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/globals.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/components/chat/RelatedImages.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/components/layout/AppShell.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/features/quiz/QuizPracticePage.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/hooks/useChat.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/hooks/useConversations.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/hooks/useDocuments.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/lib/api.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/lib/conversationStorage.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'pyproject.toml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/base.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/batch.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/batch_parser.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/config.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/enhanced_markdown.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/modalprocessors.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/parser.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/processor.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/prompt.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/query.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/raganything.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'raganything/utils.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'requirements.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/create_tiktoken_cache.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/run_multimodal_regression.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/smoke_memory_e2e.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/smoke_quiz_e2e.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/chat_sources_test.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/citation_service_test.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/quiz_images_test.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/retrieval_service_test.py', LF will be replaced by CRLF the next time Git touches it
+ .gitignore                                      |   10 [32m+[m[31m-[m
+ MANIFEST.in                                     |    1 [31m-[m
+ README.md                                       |  371 [32m++[m[31m-------[m
+ backend/api/chat.py                             |   76 [32m+[m[31m-[m
+ backend/api/conversations.py                    |    3 [32m+[m
+ backend/api/health.py                           |   29 [32m+[m[31m-[m
+ backend/app.py                                  |   18 [32m+[m[31m-[m
+ backend/core/ids.py                             |    5 [32m+[m
+ backend/core/models.py                          |   16 [31m-[m
+ backend/core/paths.py                           |   21 [32m+[m[31m-[m
+ backend/core/runtime.py                         |   59 [32m+[m[31m-[m
+ backend/prompts/templates.py                    |   28 [32m+[m[31m-[m
+ backend/rag/embedding.py                        |    2 [32m+[m[31m-[m
+ backend/rag/factory.py                          |   77 [32m+[m[31m-[m
+ backend/rag/readiness.py                        |    4 [31m-[m
+ backend/rag/rerank.py                           |   94 [32m++[m[31m-[m
+ backend/rag/storage.py                          |   20 [32m+[m[31m-[m
+ backend/schemas.py                              |   35 [32m+[m
+ backend/services/cache_service.py               |   38 [32m+[m[31m-[m
+ backend/services/citation_service.py            |    2 [32m+[m[31m-[m
+ backend/services/conversation_service.py        |    9 [32m+[m
+ backend/services/document_service.py            |   43 [32m+[m[31m-[m
+ backend/services/memory_service.py              |   17 [31m-[m
+ backend/services/processing_service.py          |   15 [32m+[m[31m-[m
+ backend/services/profile_service.py             |    4 [32m+[m[31m-[m
+ backend/services/quiz_service.py                |  521 [32m++++++[m[31m------[m
+ backend/services/retrieval_service.py           | 1015 [32m+[m[31m----------------------[m
+ backend/storage/sqlite.py                       |   44 [32m+[m[31m-[m
+ docs/offline_setup.md                           |    2 [32m+[m[31m-[m
+ frontend/src/app/globals.css                    |  283 [32m+++++++[m
+ frontend/src/app/layout.tsx                     |    3 [32m+[m[31m-[m
+ frontend/src/components/chat/RelatedImages.tsx  |   37 [32m+[m[31m-[m
+ frontend/src/components/layout/AppShell.tsx     |   33 [32m+[m
+ frontend/src/features/quiz/QuizPracticePage.tsx |    3 [32m+[m[31m-[m
+ frontend/src/hooks/useChat.ts                   |   64 [32m+[m[31m-[m
+ frontend/src/hooks/useConversations.ts          |    5 [32m+[m[31m-[m
+ frontend/src/hooks/useDocuments.ts              |    7 [32m+[m[31m-[m
+ frontend/src/lib/api.ts                         |   29 [32m+[m[31m-[m
+ frontend/src/lib/conversationStorage.ts         |    5 [32m+[m[31m-[m
+ pyproject.toml                                  |   33 [32m+[m[31m-[m
+ raganything/modalprocessors.py                  |    3 [32m+[m[31m-[m
+ raganything/processor.py                        |    6 [32m+[m[31m-[m
+ requirements.txt                                |    2 [31m-[m
+ scripts/smoke_quiz_e2e.py                       |   19 [32m+[m[31m-[m
+ tests/retrieval_service_test.py                 |  856 [32m+[m[31m------------------[m
+ 45 files changed, 1333 insertions(+), 2634 deletions(-)

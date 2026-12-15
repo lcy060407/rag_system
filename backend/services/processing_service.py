@@ -11,14 +11,14 @@ from raganything import RAGAnything
 from raganything.utils import insert_text_content, separate_content
 
 from backend.config import (
-    OUTPUT_DIR,
     formula_processing_enabled,
     generic_processing_enabled,
     mineru_runtime_kwargs,
     multimodal_enabled,
 )
 from backend.constants import MULTIMODAL_INDEXED_MESSAGE, TEXT_ONLY_INDEXED_MESSAGE
-from backend.core.ids import document_cache_key, safe_document_id, safe_document_key
+from backend.core.ids import safe_document_id, safe_document_key
+from backend.core.user_context import current_output_dir
 from backend.core.paths import document_path, document_storage_dir, lightrag_workspace
 from backend.core.runtime import (
     _global_process_lock,
@@ -27,6 +27,7 @@ from backend.core.runtime import (
     document_lock,
     evict_rag_instance,
     mark_document_processing,
+    runtime_cache_key,
     unmark_document_processing,
 )
 from backend.core.text import first_non_empty_text
@@ -470,7 +471,7 @@ async def process_multimodal_item_with_tracking(
 async def process_document_text_only(rag: RAGAnything, pdf_path: Path) -> None:
     content_list, doc_id = await rag.parse_document(
         file_path=str(pdf_path),
-        output_dir=str(OUTPUT_DIR),
+        output_dir=str(current_output_dir()),
         parse_method=os.getenv("PARSE_METHOD", "auto"),
         display_stats=rag.config.display_content_stats,
         **mineru_runtime_kwargs(),
@@ -496,7 +497,7 @@ async def process_document_multimodal_safe(
     summary = new_multimodal_summary(True)
     content_list, doc_id = await rag.parse_document(
         file_path=str(pdf_path),
-        output_dir=str(OUTPUT_DIR),
+        output_dir=str(current_output_dir()),
         parse_method=os.getenv("PARSE_METHOD", "auto"),
         display_stats=rag.config.display_content_stats,
         **mineru_runtime_kwargs(),
@@ -608,7 +609,7 @@ async def process_document(document_id: str) -> ProcessResponse | JSONResponse:
             safe_document_key(normalized_document_id),
         )
         storage_dir = document_storage_dir(normalized_document_id)
-        cache_key = document_cache_key(normalized_document_id)
+        cache_key = runtime_cache_key(normalized_document_id)
         keep_rag_instance = False
         rag: RAGAnything | None = None
         try:
@@ -693,7 +694,9 @@ async def process_document(document_id: str) -> ProcessResponse | JSONResponse:
                 id(rag.lightrag) if rag.lightrag is not None else None,
             )
             return ProcessResponse(
-                document=summarize_document(pdf_path),
+                document=summarize_document(pdf_path).model_copy(
+                    update={"status": readiness.status, "readiness_warnings": readiness.warnings}
+                ),
                 message=message,
                 sources=[],
                 readiness_warnings=readiness.warnings,

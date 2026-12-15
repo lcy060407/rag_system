@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { getApiUrl } from "@/lib/api";
+import { authorizedFetch } from "@/lib/api";
 import type { RelatedImage } from "@/types/chat";
 
 type RelatedImagesProps = {
@@ -150,7 +150,35 @@ function ImageLightbox({
 }
 
 function ImagePreview({ image, className }: RelatedImagePreviewProps) {
+  const [objectUrl, setObjectUrl] = useState("");
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let nextObjectUrl = "";
+    setObjectUrl("");
+    setFailed(false);
+    async function loadImage() {
+      try {
+        const response = await authorizedFetch(image.url);
+        if (!response.ok) throw new Error("图片加载失败");
+        const blob = await response.blob();
+        nextObjectUrl = URL.createObjectURL(blob);
+        if (cancelled) {
+          URL.revokeObjectURL(nextObjectUrl);
+          return;
+        }
+        setObjectUrl(nextObjectUrl);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    }
+    void loadImage();
+    return () => {
+      cancelled = true;
+      if (nextObjectUrl) URL.revokeObjectURL(nextObjectUrl);
+    };
+  }, [image.url]);
 
   if (failed) {
     return (
@@ -159,13 +187,16 @@ function ImagePreview({ image, className }: RelatedImagePreviewProps) {
       </span>
     );
   }
+  if (!objectUrl) {
+    return <span className={`${className} related-image-placeholder`}>图片加载中…</span>;
+  }
 
   return (
-    // Backend image URLs are runtime API assets, so Next Image cannot know the host at build time.
+    // Runtime images are loaded with Authorization and exposed only as local blob URLs.
     // eslint-disable-next-line @next/next/no-img-element
     <img
       className={className}
-      src={getApiUrl(image.url)}
+      src={objectUrl}
       alt={image.caption || image.documentName || image.documentId}
       loading="lazy"
       onError={() => setFailed(true)}

@@ -6,6 +6,33 @@ from pydantic import BaseModel, Field
 
 from backend.constants import DocumentState
 
+
+class AuthUser(BaseModel):
+    id: str
+    username: str
+    display_name: str
+    role: str
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(pattern=r"^[a-zA-Z0-9_-]{3,32}$")
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(min_length=1, max_length=50)
+    invite_code: str = Field(min_length=1, max_length=200)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=32)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class AuthResponse(BaseModel):
+    token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: str
+    user: AuthUser
+
+
 class DocumentSummary(BaseModel):
     id: str
     name: str
@@ -66,6 +93,11 @@ class ChatRequest(BaseModel):
     client_user_message_id: str | None = None
     use_profile: bool = True
     use_memory: bool = False
+
+
+class ChatJobCreate(ChatRequest):
+    request_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    conversation_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,100}$")
 
 
 class ChatDocumentUsed(BaseModel):
@@ -133,10 +165,12 @@ class RAGRetrievalStatus(BaseModel):
     rerank_last_error: str | None = None
     reason: str | None = None
     rerank_top_n: int | None = None
+    successful_calls: int = 0
 
 
 class RAGMultimodalStatus(BaseModel):
     enabled: bool
+    force_multimodal: bool = False
     image_processing: bool
     table_processing: bool
     equation_processing: bool
@@ -521,6 +555,7 @@ class QuizQuestion(BaseModel):
     scoring_points: list[str] = Field(default_factory=list)
     # 通用
     explanation: str = ""
+    source_excerpt: str = ""
     source_message_ids: list[str] = Field(default_factory=list)
     related_images: list[ImageAssetPublic] = Field(default_factory=list)
 

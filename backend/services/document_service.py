@@ -9,20 +9,19 @@ from typing import Any
 from fastapi import HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
-from backend.config import UPLOAD_DIR
 from backend.constants import ALLOWED_EXTENSIONS, DocumentState
+from backend.core.user_context import current_upload_dir
 from backend.core.ids import safe_document_id
 from backend.core.paths import (
     content_list_path,
     document_path,
     document_storage_dir,
-    load_content_list,
     process_failure_path,
 )
 from backend.core.runtime import is_document_processing
 from backend.rag.factory import get_rag
 from backend.rag.readiness import document_storage_readiness
-from backend.schemas import DocumentSummary, SourceItem, UploadResponse, WarmupResponse
+from backend.schemas import DocumentSummary, UploadResponse, WarmupResponse
 
 logger = logging.getLogger("api_server")
 
@@ -82,34 +81,6 @@ def summarize_document(pdf_path: Path) -> DocumentSummary:
     )
 
 
-def extract_sources(pdf_path: Path, limit: int = 12) -> list[SourceItem]:
-    path = content_list_path(pdf_path)
-    if not path:
-        return []
-
-    sources: list[SourceItem] = []
-    for index, item in enumerate(load_content_list(path)):
-        item_type = item.get("type")
-        text = " ".join(
-            (item.get("text") or item.get("table_body") or "").split()
-        )
-        if item_type not in {"text", "equation", "table"} or not text:
-            continue
-        page_idx = item.get("page_idx")
-        page = int(page_idx) + 1 if isinstance(page_idx, int) else None
-        sources.append(
-            SourceItem(
-                id=f"{pdf_path.stem}-{index}",
-                type=str(item_type),
-                page=page,
-                text=text[:600],
-            )
-        )
-        if len(sources) >= limit:
-            break
-    return sources
-
-
 async def warmup_document(document_id: str) -> WarmupResponse | JSONResponse:
     started = time.perf_counter()
     normalized_document_id = safe_document_id(document_id)
@@ -163,13 +134,15 @@ async def upload_document(file: UploadFile) -> UploadResponse:
     if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Only PDF documents are supported.")
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    target = UPLOAD_DIR / filename
+    upload_dir = current_upload_dir()
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    target = upload_dir / filename
     with target.open("wb") as output:
         shutil.copyfileobj(file.file, output)
     return UploadResponse(document=summarize_document(target))
 
 
 def list_documents() -> list[DocumentSummary]:
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    return [summarize_document(path) for path in sorted(UPLOAD_DIR.glob("*.pdf"))]
+    upload_dir = current_upload_dir()
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    return [summarize_document(path) for path in sorted(upload_dir.glob("*.pdf"))]

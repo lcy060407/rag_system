@@ -9,7 +9,6 @@ from typing import Any
 from fastapi import HTTPException
 
 from backend.core.ids import safe_document_id
-from backend.prompts.memory_context import build_memory_prompt_context
 from backend.schemas import (
     ConversationMessage,
     MemoryCandidateSource,
@@ -250,22 +249,6 @@ def create_memory_candidate(
         sensitivity=sensitivity,
         auto_apply=auto_apply,
     )
-
-
-def build_relevant_memory_context(
-    *,
-    question: str,
-    document_ids: list[str],
-    conversation_id: str | None = None,
-    limit: int = 5,
-) -> str:
-    memories = select_relevant_memories(
-        question=question,
-        document_ids=document_ids,
-        conversation_id=conversation_id,
-        limit=limit,
-    )
-    return build_memory_prompt_context(memories)
 
 
 def select_relevant_memories(

@@ -28,3 +28,8 @@ def same_document_file(file_path: Any, document_id: str) -> bool:
 
 def document_cache_key(document_id: str) -> str:
     return safe_document_key(safe_document_id(document_id))
+
+
+def chat_task_key(user_id: str | None, request_id: str) -> str:
+    """Keep equal client request IDs independent across website users."""
+    return f"{user_id}:{request_id}" if user_id else request_id

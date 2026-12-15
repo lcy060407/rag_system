@@ -11,6 +11,7 @@ from backend.schemas import (
     ConversationMessage,
     ConversationPatch,
 )
+from backend.services.chat_job_service import cancel_conversation_jobs
 from backend.services.conversation_service import (
     clear_messages,
     create_conversation,
@@ -50,6 +51,7 @@ async def update_conversation(
 
 @router.delete("/api/conversations/{conversation_id}", response_model=CacheResponse)
 async def remove_conversation(conversation_id: str) -> CacheResponse:
+    await cancel_conversation_jobs(conversation_id)
     delete_conversation(conversation_id)
     return CacheResponse(ok=True)
 
@@ -67,6 +69,7 @@ async def read_messages(conversation_id: str) -> list[ConversationMessage]:
     response_model=CacheResponse,
 )
 async def remove_messages(conversation_id: str) -> CacheResponse:
+    await cancel_conversation_jobs(conversation_id)
     clear_messages(conversation_id)
     return CacheResponse(ok=True)
 

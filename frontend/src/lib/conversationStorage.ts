@@ -7,6 +7,7 @@ import type {
   RelatedImage,
 } from "@/types/chat";
 import type { SourceItem } from "@/types/document";
+import { userStorageKey } from "./authStorage";
 
 const CONVERSATIONS_STORAGE_KEY = "rag-conversations:v1";
 const MAX_CONVERSATIONS = 50;
@@ -16,7 +17,7 @@ export function loadConversations() {
   const storage = getStorage();
   if (!storage) return [];
 
-  const rawConversations = storage.getItem(CONVERSATIONS_STORAGE_KEY);
+  const rawConversations = storage.getItem(userStorageKey(CONVERSATIONS_STORAGE_KEY));
   if (!rawConversations) return [];
 
   try {
@@ -39,7 +40,7 @@ export function saveConversations(conversations: Conversation[]) {
 
   try {
     storage.setItem(
-      CONVERSATIONS_STORAGE_KEY,
+      userStorageKey(CONVERSATIONS_STORAGE_KEY),
       JSON.stringify(trimConversations(conversations)),
     );
   } catch {

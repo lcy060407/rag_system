@@ -200,6 +200,9 @@ def upsert_imported_conversation(item: ConversationImportItem) -> Conversation:
     conversation_id = _normalize_client_id(item.id)
     if not conversation_id:
         raise HTTPException(status_code=400, detail="Conversation id is required.")
+    existing = _get_conversation(conversation_id)
+    if existing:
+        return existing
     document_ids = _normalize_document_ids(item.document_ids)
     values = {
         "id": conversation_id,
@@ -222,6 +225,12 @@ def upsert_imported_message(
     message: ConversationMessageImport,
 ) -> ConversationMessage:
     message_id = _normalize_client_id(message.id) or _new_id("msg")
+    with metadata_connection() as connection:
+        existing = connection.execute("SELECT * FROM conversation_messages WHERE id = ?", (message_id,)).fetchone()
+    if existing:
+        if existing["conversation_id"] != conversation_id:
+            raise HTTPException(409, "Message belongs to another conversation.")
+        return _message_from_row(dict(existing))
     values = _message_values(
         message_id=message_id,
         conversation_id=conversation_id,

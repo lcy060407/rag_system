@@ -10,7 +10,7 @@ from sentence_transformers import SentenceTransformer
 
 @lru_cache(maxsize=1)
 def load_embedding_model(model_name: str) -> SentenceTransformer:
-    return SentenceTransformer(model_name)
+    return SentenceTransformer(model_name, device=os.getenv("EMBEDDING_DEVICE") or None)
 
 
 def build_embedding_func() -> EmbeddingFunc:

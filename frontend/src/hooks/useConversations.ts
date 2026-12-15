@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { messageFromApi } from "@/features/conversations/types";
+import { userStorageKey } from "@/lib/authStorage";
 import { conversationsApi } from "@/features/conversations/api";
 import {
   createConversationTitle,
@@ -29,7 +30,7 @@ export function useConversations() {
     let cancelled = false;
     const cached = loadConversations();
     setConversations(cached);
-    const selectedId = localStorage.getItem("rag-active-conversation") || cached[0]?.id || "";
+    const selectedId = localStorage.getItem(userStorageKey("rag-active-conversation")) || cached[0]?.id || "";
     setActiveConversationId(selectedId);
     setHasLoaded(true);
     async function sync() {
@@ -78,7 +79,7 @@ export function useConversations() {
   useEffect(() => {
     if (!hasLoaded) return;
     saveConversations(conversations);
-    localStorage.setItem("rag-active-conversation", activeConversationId);
+    localStorage.setItem(userStorageKey("rag-active-conversation"), activeConversationId);
   }, [conversations, activeConversationId, hasLoaded]);
 
   const activeConversation = useMemo(

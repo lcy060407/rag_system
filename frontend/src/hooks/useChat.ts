@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError } from "@/lib/errors";
-import { getApiUrl, request } from "@/lib/api";
+import { ApiError, parseApiError } from "@/lib/errors";
+import { authorizedFetch, request } from "@/lib/api";
+import { userStorageKey } from "@/lib/authStorage";
 import { conversationsApi } from "@/features/conversations/api";
 import { messageFromApi } from "@/features/conversations/types";
 import type { ChatRequest, ChatResponse, ImageAssetPublic } from "@/types/api";
@@ -27,7 +28,7 @@ type AskOptions = {
 export const CHAT_STAGES: Record<string, string> = {
   reading: "读取文档", retrieving: "检索重排", generating: "生成答案", completed: "完成", failed: "失败",
 };
-const outboxKey = (id: string) => `rag-chat-outbox:${id}`;
+const outboxKey = (id: string) => userStorageKey(`rag-chat-outbox:${id}`);
 
 export function useChat({ conversationId, appendMessage }: UseChatOptions) {
   const [jobs, setJobs] = useState<Record<string, ChatJob>>({});
@@ -107,18 +108,18 @@ export function useChat({ conversationId, appendMessage }: UseChatOptions) {
   const runningIds = activeJobs.filter(job => job.status === "running").map(job => job.id).sort().join(",");
   useEffect(() => {
     if (!runningIds) return;
-    const streams = runningIds.split(",").map(id => {
-      const stream = new EventSource(getApiUrl(`/api/chat/requests/${encodeURIComponent(id)}/events`));
-      stream.addEventListener("snapshot", event => {
-        const job = JSON.parse((event as MessageEvent).data) as ChatJob;
-        applyJob(job);
-        setConnectionNotice("");
-        if (job.status !== "running") stream.close();
-      });
-      stream.onerror = () => setConnectionNotice("连接暂时中断，正在恢复已生成内容…");
-      return stream;
+    const controllers = runningIds.split(",").map(id => {
+      const controller = new AbortController();
+      void consumeJobStream(id, applyJob, controller.signal)
+        .then(() => setConnectionNotice(""))
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setConnectionNotice("连接暂时中断，正在恢复已生成内容…");
+          }
+        });
+      return controller;
     });
-    return () => streams.forEach(stream => stream.close());
+    return () => controllers.forEach(controller => controller.abort());
   }, [runningIds, applyJob]);
 
   async function ask(options: AskOptions) {
@@ -166,4 +167,39 @@ export function useChat({ conversationId, appendMessage }: UseChatOptions) {
   const isAsking = !!conversationId && (submitting === conversationId || pendingConversation === conversationId) || activeJobs.some(job=>job.status==="running");
   const statusMessage = connectionNotice || (latest ? CHAT_STAGES[latest.stage] : submitting ? "提交请求…" : "");
   return {isAsking, statusMessage, error, ask, clearError:()=>setError("")};
+}
+
+async function consumeJobStream(
+  id: string,
+  onJob: (job: ChatJob) => void,
+  signal: AbortSignal,
+) {
+  const response = await authorizedFetch(
+    `/api/chat/requests/${encodeURIComponent(id)}/events`,
+    { headers: { Accept: "text/event-stream" }, signal },
+  );
+  if (!response.ok) throw await parseApiError(response);
+  if (!response.body) throw new Error("浏览器不支持流式响应。");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      const block = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const lines = block.split("\n");
+      const event = lines.find(line => line.startsWith("event:"))?.slice(6).trim();
+      const data = lines
+        .filter(line => line.startsWith("data:"))
+        .map(line => line.slice(5).trimStart())
+        .join("\n");
+      if (event === "snapshot" && data) onJob(JSON.parse(data) as ChatJob);
+      boundary = buffer.indexOf("\n\n");
+    }
+  }
 }

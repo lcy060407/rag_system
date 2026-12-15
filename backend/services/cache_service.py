@@ -3,33 +3,31 @@ from __future__ import annotations
 import logging
 import shutil
 
-from backend.config import OUTPUT_DIR, RAG_STORAGE_DIR
+from backend.core.paths import lightrag_workspace_from_storage_key
 from backend.core.runtime import (
-    _document_locks,
-    _document_locks_guard,
-    _documents_processing,
-    _rag_instances,
-    _rag_lock,
+    clear_current_user_document_runtime,
+    evict_current_user_rag_instances,
 )
-from backend.rag.storage import clear_all_lightrag_shared_storage
+from backend.core.user_context import current_output_dir, current_rag_storage_dir
+from backend.rag.storage import clear_lightrag_shared_workspace
 from backend.schemas import CacheResponse
 
 logger = logging.getLogger("api_server")
 
+
 async def clear_runtime_cache() -> CacheResponse:
-    async with _rag_lock:
-        cached_instances = list(_rag_instances.values())
-        _rag_instances.clear()
-    for rag in cached_instances:
-        try:
-            await rag.finalize_storages()
-        except Exception as exc:
-            logger.warning("Failed to finalize cached RAG during cache clear: %s", exc)
-    async with _document_locks_guard:
-        _documents_processing.clear()
-        _document_locks.clear()
-    clear_all_lightrag_shared_storage()
-    for path in (RAG_STORAGE_DIR, OUTPUT_DIR):
+    # A user-scoped cache clear must never evict or delete another user's data.
+    await evict_current_user_rag_instances()
+    await clear_current_user_document_runtime()
+    rag_storage_dir = current_rag_storage_dir()
+    documents_root = rag_storage_dir / "documents"
+    if documents_root.exists():
+        for storage_dir in documents_root.iterdir():
+            if storage_dir.is_dir():
+                clear_lightrag_shared_workspace(
+                    lightrag_workspace_from_storage_key(storage_dir.name)
+                )
+    for path in (rag_storage_dir, current_output_dir()):
         if path.exists():
             shutil.rmtree(path)
     return CacheResponse(ok=True)

@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import logging
+import asyncio
 import os
+import threading
 import time
+from functools import lru_cache
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from raganything import RAGAnything
@@ -10,6 +15,19 @@ from raganything import RAGAnything
 from backend.config import as_bool, as_int
 
 logger = logging.getLogger("api_server")
+
+_rerank_capture: ContextVar[dict[str, float] | None] = ContextVar("rerank_capture", default=None)
+
+
+@contextmanager
+def capture_rerank_scores():
+    scores: dict[str, float] = {}
+    token = _rerank_capture.set(scores)
+    try:
+        yield scores
+    finally:
+        _rerank_capture.reset(token)
+
 
 def rerank_model_name() -> str:
     return (os.getenv("RERANK_MODEL") or "").strip()
@@ -25,10 +43,51 @@ RERANK_BINDING_ALIASES = {
     "dashscope": "aliyun",
     "jina": "jina",
     "cohere": "cohere",
+    "local": "local",
 }
 
 
 _rerank_runtime_state: dict[str, Any] = {}
+
+
+@lru_cache(maxsize=1)
+def _load_local_reranker(model_name: str, device: str, max_length: int):
+    import torch
+    from sentence_transformers import CrossEncoder
+
+    model = CrossEncoder(
+        model_name, device=device, max_length=max_length,
+        local_files_only=True, activation_fn=torch.nn.Sigmoid(),
+    )
+    return model, threading.Lock()
+
+
+def _configured_local_reranker(model_name: str):
+    return _load_local_reranker(
+        model_name, os.getenv("RERANK_DEVICE", "cpu"),
+        as_int(os.getenv("RERANK_MAX_LENGTH"), 1024),
+    )
+
+
+async def local_rerank(query: str, documents: list[str], model: str, top_n=None, **kwargs):
+    if not documents:
+        return []
+    encoder, lock = _configured_local_reranker(model)
+
+    def predict():
+        with lock:
+            return encoder.predict(
+                [(query, document) for document in documents],
+                batch_size=as_int(os.getenv("RERANK_BATCH_SIZE"), 4),
+                show_progress_bar=False,
+            )
+
+    scores = await asyncio.to_thread(predict)
+    ranked = sorted(
+        ({"index": index, "relevance_score": float(score)} for index, score in enumerate(scores)),
+        key=lambda item: item["relevance_score"], reverse=True,
+    )
+    return ranked[:top_n] if top_n else ranked
 
 
 def rerank_binding_name() -> str:
@@ -90,6 +149,7 @@ def current_rerank_runtime_status() -> dict[str, Any]:
         "reason": "disabled_by_config" if not requested else None,
         "top_n": rerank_top_n(),
         "base_url": rerank_base_url(),
+        "successful_calls": 0,
     }
     status.update(_rerank_runtime_state)
     status["requested"] = requested
@@ -118,13 +178,6 @@ def current_rerank_runtime_status() -> dict[str, Any]:
     return status
 
 
-def rerank_enabled_for_query() -> bool:
-    status = current_rerank_runtime_status()
-    return bool(
-        status["requested"] and status["model"] and status["enabled"] and status["model_loaded"]
-    )
-
-
 def log_rerank_startup_status() -> None:
     if rerank_requested() and not rerank_model_name():
         logger.warning(
@@ -137,7 +190,7 @@ def log_rerank_startup_status() -> None:
                 "Unsupported RERANK_BINDING=%r; rerank will be disabled for queries.",
                 rerank_binding_name(),
             )
-        elif not rerank_binding_api_key(provider):
+        elif provider != "local" and not rerank_binding_api_key(provider):
             logger.warning(
                 "ENABLE_RERANK=true and RERANK_MODEL=%s, but no rerank API key is available for provider=%s; rerank will be disabled for queries.",
                 rerank_model_name(),
@@ -197,7 +250,7 @@ def build_rerank_model_func():
         )
         return None
 
-    if not binding_api_key:
+    if provider != "local" and not binding_api_key:
         update_rerank_runtime_state(
             enabled=False,
             model_loaded=False,
@@ -212,7 +265,14 @@ def build_rerank_model_func():
         return None
 
     try:
-        from lightrag.rerank import ali_rerank, cohere_rerank, jina_rerank
+        if provider == "local":
+            _configured_local_reranker(model_name)
+            selected_rerank_func = local_rerank
+        else:
+            from lightrag.rerank import ali_rerank, cohere_rerank, jina_rerank
+            selected_rerank_func = {
+                "aliyun": ali_rerank, "jina": jina_rerank, "cohere": cohere_rerank,
+            }.get(provider)
     except Exception as exc:
         update_rerank_runtime_state(
             enabled=False,
@@ -223,12 +283,6 @@ def build_rerank_model_func():
         logger.warning("Failed to load LightRAG rerank functions; rerank disabled: %s", exc)
         return None
 
-    rerank_functions = {
-        "aliyun": ali_rerank,
-        "jina": jina_rerank,
-        "cohere": cohere_rerank,
-    }
-    selected_rerank_func = rerank_functions.get(provider)
     if selected_rerank_func is None:
         update_rerank_runtime_state(
             enabled=False,
@@ -289,11 +343,19 @@ def build_rerank_model_func():
 
         elapsed = time.perf_counter() - started
         result_count = len(result) if isinstance(result, list) else 0
+        captured = _rerank_capture.get()
+        if captured is not None and isinstance(result, list):
+            for item in result:
+                index = item.get("index")
+                score = item.get("relevance_score")
+                if isinstance(index, int) and 0 <= index < len(documents) and score is not None:
+                    captured[str(documents[index])] = float(score)
         update_rerank_runtime_state(
             enabled=True,
             model_loaded=True,
             last_error=None,
             reason=None,
+            successful_calls=_rerank_runtime_state.get("successful_calls", 0) + (result_count > 0),
         )
         logger.info(
             "Rerank execution completed provider=%s model=%s retrieved_chunks_before_rerank=%s retrieved_chunks_after_rerank=%s rerank_top_n=%s rerank_elapsed=%.3fs rerank_applied=%s rerank_failed_fallback=false",

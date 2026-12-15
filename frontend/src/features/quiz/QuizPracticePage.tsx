@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { loadConversations } from "@/lib/conversationStorage";
+import { userStorageKey } from "@/lib/authStorage";
 import type { Conversation } from "@/types/chat";
 import { quizApi } from "./api";
 import { QuestionCard } from "./QuestionCard";
@@ -89,7 +90,7 @@ export function QuizPracticePage() {
   useEffect(() => {
     const conversations = loadConversations();
     const matchedConversation =
-      conversations.find((item) => item.id === (conversationId || localStorage.getItem("rag-active-conversation"))) ||
+      conversations.find((item) => item.id === (conversationId || localStorage.getItem(userStorageKey("rag-active-conversation")))) ||
       conversations[0] ||
       null;
     setConversation(matchedConversation);

@@ -72,7 +72,7 @@ When this environment variable is set, `tiktoken` will look for its model files 
 4.  **Disconnect from the internet:** Disable your internet connection or put your machine in airplane mode.
 5.  **Run the application:** Start the `RAG-Anything` application. For example:
     ```
-    uv run examples/raganything_example.py requirements.txt
+    .venv/bin/uvicorn api_server:app --host 127.0.0.1 --port 8000
     ```
 
 By following these steps, you can eliminate the network dependency and run the `RAG-Anything` project successfully in a fully offline environment.

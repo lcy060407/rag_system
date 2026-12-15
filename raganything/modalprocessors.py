@@ -22,7 +22,6 @@ from lightrag.utils import (
     compute_mdhash_id,
 )
 from lightrag.lightrag import LightRAG
-from dataclasses import asdict
 from lightrag.kg.shared_storage import get_namespace_data, get_pipeline_status_lock
 from lightrag.operate import extract_entities, merge_nodes_and_edges
 
@@ -386,7 +385,7 @@ class BaseModalProcessor:
         # Use LightRAG's configuration and functions
         self.embedding_func = lightrag.embedding_func
         self.llm_model_func = lightrag.llm_model_func
-        self.global_config = asdict(lightrag)
+        self.global_config = lightrag._build_global_config()
         self.hashing_kv = lightrag.llm_response_cache
         self.tokenizer = lightrag.tokenizer
 
