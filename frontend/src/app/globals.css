@@ -1276,6 +1276,11 @@ textarea:focus-visible {
   padding: 10px;
 }
 
+.quiz-practice-page {
+  /* 学习闭环面板固定排在本页最底部，不做右侧悬浮栏 */
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .quiz-practice-page .study-main {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -3849,6 +3854,14 @@ select {
 
   .app-main > .workspace-grid {
     height: auto;
+  }
+
+  /* 窄屏下滚动职责已交给 .app-main，内层页面容器必须放弃滚动，
+     否则形成嵌套滚动容器，导致侧栏面板漂移、遮挡正文。 */
+  .app-main > .study-page,
+  .app-main > .profile-page,
+  .app-main > .library-page {
+    overflow: visible;
   }
 }
 
