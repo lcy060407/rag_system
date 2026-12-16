@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/Button";
 
 type UploadDropzoneProps = {
   disabled?: boolean;
+  /** Non-administrators can read the shared library but cannot upload. */
+  locked?: boolean;
   onUpload: (file: File) => void;
 };
 
-export function UploadDropzone({ disabled, onUpload }: UploadDropzoneProps) {
+export function UploadDropzone({ disabled, locked, onUpload }: UploadDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -25,16 +27,18 @@ export function UploadDropzone({ disabled, onUpload }: UploadDropzoneProps) {
         }}
       />
       <div>
-        <h2>上传或选择已有文档</h2>
-        <p className="muted">解析和索引都在后端完成，前端只保留当前操作状态。</p>
+        <h2>课程文档库</h2>
+        <p className="muted">
+          文档由管理员统一上传和解析，平台内所有用户共享使用；问答、画像、对话与错题仍按账号隔离。
+        </p>
       </div>
       <Button
         type="button"
         variant="primary"
-        disabled={disabled}
+        disabled={disabled || locked}
         onClick={() => inputRef.current?.click()}
       >
-        上传 PDF
+        {locked ? "仅管理员可上传" : "上传 PDF"}
       </Button>
     </section>
   );

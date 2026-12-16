@@ -10,7 +10,7 @@ from fastapi import HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
 from backend.constants import ALLOWED_EXTENSIONS, DocumentState
-from backend.core.user_context import current_upload_dir
+from backend.core.user_context import shared_upload_dir
 from backend.core.ids import safe_document_id
 from backend.core.paths import (
     content_list_path,
@@ -134,7 +134,7 @@ async def upload_document(file: UploadFile) -> UploadResponse:
     if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Only PDF documents are supported.")
 
-    upload_dir = current_upload_dir()
+    upload_dir = shared_upload_dir()
     upload_dir.mkdir(parents=True, exist_ok=True)
     target = upload_dir / filename
     with target.open("wb") as output:
@@ -143,6 +143,6 @@ async def upload_document(file: UploadFile) -> UploadResponse:
 
 
 def list_documents() -> list[DocumentSummary]:
-    upload_dir = current_upload_dir()
+    upload_dir = shared_upload_dir()
     upload_dir.mkdir(parents=True, exist_ok=True)
     return [summarize_document(path) for path in sorted(upload_dir.glob("*.pdf"))]

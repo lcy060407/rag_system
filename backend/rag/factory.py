@@ -12,7 +12,7 @@ from raganything import RAGAnything, RAGAnythingConfig
 
 from backend.config import as_bool, as_int, multimodal_enabled
 from backend.core.ids import safe_document_id, safe_document_key
-from backend.core.user_context import current_output_dir, current_rag_storage_dir
+from backend.core.user_context import shared_output_dir, shared_rag_storage_dir
 from backend.core.paths import (
     document_storage_dir,
     lightrag_working_root,
@@ -292,7 +292,7 @@ def build_rag(
     elif normalized_document_id:
         effective_working_dir = document_storage_dir(normalized_document_id)
     else:
-        effective_working_dir = current_rag_storage_dir()
+        effective_working_dir = shared_rag_storage_dir()
     workspace = (
         lightrag_workspace(normalized_document_id) if normalized_document_id else None
     )
@@ -316,7 +316,7 @@ def build_rag(
 
     config_kwargs = {
         "working_dir": str(effective_working_dir),
-        "parser_output_dir": str(current_output_dir()),
+        "parser_output_dir": str(shared_output_dir()),
         "parser": "mineru",
         "parse_method": os.getenv("PARSE_METHOD", "auto"),
         "mineru_backend": os.getenv("MINERU_BACKEND", "pipeline"),

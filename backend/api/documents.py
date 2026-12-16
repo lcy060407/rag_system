@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import JSONResponse
 
+from backend.api.permissions import require_admin
 from backend.rag.readiness import document_storage_debug_payload
 from backend.schemas import (
     DocumentSummary,
@@ -32,11 +33,15 @@ async def debug_document_storage(document_id: str) -> dict[str, Any]:
 
 @router.post("/api/upload", response_model=UploadResponse)
 async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
+    # Course documents are maintained centrally: only administrators may
+    # upload PDFs or trigger parsing for the shared library.
+    require_admin("上传共享文档")
     return await upload_document_service(file)
 
 
 @router.post("/api/documents/{document_id}/process", response_model=ProcessResponse)
 async def process_document(document_id: str) -> ProcessResponse | JSONResponse:
+    require_admin("解析共享文档")
     return await process_document_service(document_id)
 
 

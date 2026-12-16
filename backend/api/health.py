@@ -12,7 +12,7 @@ from backend.config import (
     generic_processing_enabled,
     multimodal_enabled,
 )
-from backend.core.user_context import current_output_dir
+from backend.core.user_context import shared_output_dir
 from backend.rag.rerank import build_rerank_model_func, current_rerank_runtime_status
 from backend.schemas import (
     HealthResponse,
@@ -74,7 +74,7 @@ async def rag_status() -> RAGStatusResponse:
     multimodal_is_enabled = multimodal_enabled()
     return RAGStatusResponse(
         parser=os.getenv("PARSER", "mineru"),
-        parser_output_dir=str(current_output_dir()),
+        parser_output_dir=str(shared_output_dir()),
         retrieval=RAGRetrievalStatus(
             default_mode=default_mode,
             rerank_requested=bool(rerank_status["requested"]),

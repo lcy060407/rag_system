@@ -10,6 +10,7 @@ import { profileApi } from "@/features/profile/api";
 import { useConversations } from "@/hooks/useConversations";
 import { useDocuments } from "@/hooks/useDocuments";
 import { useUpload } from "@/hooks/useUpload";
+import { getStoredAuthUser } from "@/lib/authStorage";
 import type { DocumentSummary } from "@/types/document";
 
 export default function DocumentsPage() {
@@ -19,6 +20,7 @@ export default function DocumentsPage() {
     void documents.refresh();
     documents.setSelectedId(document.id);
   });
+  const isDocumentAdmin = getStoredAuthUser()?.role === "admin";
   const [customAgentsMd, setCustomAgentsMd] = useState("");
   const [isSavingCustomAgents, setIsSavingCustomAgents] = useState(false);
   const [customAgentsError, setCustomAgentsError] = useState("");
@@ -96,6 +98,7 @@ export default function DocumentsPage() {
         <div className="documents-column">
           <UploadDropzone
             disabled={upload.isUploading}
+            locked={!isDocumentAdmin}
             onUpload={(file) => void upload.upload(file)}
           />
           {upload.error ? <p className="error-text">{upload.error}</p> : null}
@@ -133,10 +136,16 @@ export default function DocumentsPage() {
             <Button
               type="button"
               variant="primary"
-              disabled={!documents.selectedId || documents.isProcessing}
+              disabled={
+                !isDocumentAdmin || !documents.selectedId || documents.isProcessing
+              }
               onClick={() => void documents.processSelected()}
             >
-              {documents.isProcessing ? "解析中..." : "解析 / 更新知识库"}
+              {documents.isProcessing
+                ? "解析中..."
+                : isDocumentAdmin
+                  ? "解析 / 更新知识库"
+                  : "解析仅管理员可用"}
             </Button>
           </section>
         </div>

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -115,3 +116,79 @@ def current_workspace_key(base_workspace: str) -> str:
     if user is None or user.legacy_workspace:
         return base_workspace
     return f"u{user.id.replace('-', '')}__{base_workspace}"
+
+
+# ---------------------------------------------------------------------------
+# Shared course document library
+#
+# The physical document layer (uploads, parser output, LightRAG indexes) is
+# shared by every account: one administrator uploads and parses the course
+# PDFs once, and all users read/search the same library. Only personal data
+# (profiles, conversations, memories, quizzes, managed library records) stays
+# per-user inside each user's own metadata database and directories.
+#
+# The shared library physically lives in the data directory of the legacy
+# administrator (the account created by the multi-user migration with
+# legacy_workspace=True, which keeps the pre-migration indexes untouched).
+# When no such account exists (fresh install or tests), the global BASE_DIR
+# locations from backend.config are used as a fallback.
+# ---------------------------------------------------------------------------
+
+_shared_dirs_cache: tuple[Path, Path, Path] | None = None
+
+
+def reset_shared_dirs_cache() -> None:
+    global _shared_dirs_cache
+    _shared_dirs_cache = None
+
+
+def _load_legacy_owner_id() -> str | None:
+    auth_db_path = APP_DATA_DIR / "auth.sqlite3"
+    if not auth_db_path.exists():
+        return None
+    try:
+        with sqlite3.connect(str(auth_db_path), timeout=5) as connection:
+            row = connection.execute(
+                "SELECT id FROM users WHERE legacy_workspace = 1 AND is_active = 1"
+                " ORDER BY created_at LIMIT 1"
+            ).fetchone()
+    except sqlite3.Error:
+        return None
+    return str(row[0]) if row else None
+
+
+def _resolve_shared_dirs() -> tuple[Path, Path, Path]:
+    owner_id = _load_legacy_owner_id()
+    if owner_id:
+        try:
+            owner_root = user_data_dir(owner_id)
+        except ValueError:
+            owner_root = None
+        if owner_root is not None:
+            for name in ("uploads", "output", "rag_storage"):
+                (owner_root / name).mkdir(parents=True, exist_ok=True)
+            return (
+                owner_root / "uploads",
+                owner_root / "output",
+                owner_root / "rag_storage",
+            )
+    return UPLOAD_DIR, OUTPUT_DIR, RAG_STORAGE_DIR
+
+
+def _shared_dirs() -> tuple[Path, Path, Path]:
+    global _shared_dirs_cache
+    if _shared_dirs_cache is None:
+        _shared_dirs_cache = _resolve_shared_dirs()
+    return _shared_dirs_cache
+
+
+def shared_upload_dir() -> Path:
+    return _shared_dirs()[0]
+
+
+def shared_output_dir() -> Path:
+    return _shared_dirs()[1]
+
+
+def shared_rag_storage_dir() -> Path:
+    return _shared_dirs()[2]

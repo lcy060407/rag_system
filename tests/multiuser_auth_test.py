@@ -20,6 +20,8 @@ from backend.core.user_context import (
     current_metadata_db_path,
     current_upload_dir,
     get_current_user,
+    reset_shared_dirs_cache,
+    shared_upload_dir,
     use_user,
     user_data_dir,
 )
@@ -46,8 +48,10 @@ class MultiUserTestCase(unittest.TestCase):
         ]
         for active_patch in self.patches:
             active_patch.start()
+        reset_shared_dirs_cache()
 
     def tearDown(self) -> None:
+        reset_shared_dirs_cache()
         for active_patch in reversed(self.patches):
             active_patch.stop()
         self.tempdir.cleanup()
@@ -141,9 +145,8 @@ class MultiUserTestCase(unittest.TestCase):
             display_name="学生一",
         )
         with use_user(admin):
-            admin_upload = current_upload_dir()
-            admin_upload.mkdir(parents=True, exist_ok=True)
-            (admin_upload / "同名教材.pdf").write_bytes(b"admin")
+            admin_personal_upload = current_upload_dir()
+            admin_personal_upload.mkdir(parents=True, exist_ok=True)
             admin_profile = get_profile()
             admin_workspace = lightrag_workspace("同名教材.pdf")
             admin_runtime_key = runtime_cache_key("同名教材.pdf")
@@ -153,14 +156,19 @@ class MultiUserTestCase(unittest.TestCase):
                 )
             self.assertTrue(current_metadata_db_path().exists())
 
+        # The course document library is shared: an administrator publishes the
+        # PDF once and every account reads the same physical library.
+        shared_upload = shared_upload_dir()
+        self.assertEqual(shared_upload, user_data_dir(admin.id) / "uploads")
+        (shared_upload / "同名教材.pdf").write_bytes(b"shared-course-pdf")
+
         with use_user(student):
-            student_upload = current_upload_dir()
-            student_upload.mkdir(parents=True, exist_ok=True)
-            self.assertNotEqual(admin_upload, student_upload)
-            self.assertFalse((student_upload / "同名教材.pdf").exists())
-            with self.assertRaises(HTTPException) as missing_document:
-                document_path("同名教材.pdf")
-            self.assertEqual(missing_document.exception.status_code, 404)
+            student_personal_upload = current_upload_dir()
+            student_personal_upload.mkdir(parents=True, exist_ok=True)
+            self.assertNotEqual(admin_personal_upload, student_personal_upload)
+            # The shared PDF is visible to every account.
+            shared_pdf = document_path("同名教材.pdf")
+            self.assertEqual(shared_pdf.read_bytes(), b"shared-course-pdf")
             student_profile = get_profile()
             student_workspace = lightrag_workspace("同名教材.pdf")
             student_runtime_key = runtime_cache_key("同名教材.pdf")
@@ -172,11 +180,37 @@ class MultiUserTestCase(unittest.TestCase):
 
         self.assertEqual(admin_profile.display_name, "管理员")
         self.assertEqual(student_profile.display_name, "学生一")
-        self.assertNotEqual(admin_workspace, student_workspace)
+        # Workspace names carry no per-user prefix so all accounts hit the
+        # same LightRAG indexes.
+        self.assertEqual(admin_workspace, student_workspace)
         self.assertEqual(admin_workspace, safe_document_key("同名教材.pdf"))
         self.assertNotEqual(admin_runtime_key, student_runtime_key)
-        self.assertTrue(str(admin_upload).startswith(str(user_data_dir(admin.id))))
-        self.assertTrue(str(student_upload).startswith(str(user_data_dir(student.id))))
+        self.assertTrue(str(admin_personal_upload).startswith(str(user_data_dir(admin.id))))
+        self.assertTrue(str(student_personal_upload).startswith(str(user_data_dir(student.id))))
+
+    def test_shared_dirs_fall_back_to_global_locations_without_legacy_owner(self) -> None:
+        import backend.core.user_context as user_context
+
+        self.assertIsNone(auth_service.get_user_by_username("anyone"))
+        self.assertEqual(shared_upload_dir(), user_context.UPLOAD_DIR)
+        self.assertIsNone(auth_service.get_user_by_id("anyone"))
+
+    def test_only_admin_can_upload_or_process_shared_documents(self) -> None:
+        from backend.api.permissions import require_admin
+
+        admin = self.create_admin()
+        student = auth_service.create_user(
+            username="student01",
+            password="student-password",
+            display_name="学生一",
+        )
+        with use_user(student):
+            with self.assertRaises(HTTPException) as forbidden:
+                require_admin("上传共享文档")
+            self.assertEqual(forbidden.exception.status_code, 403)
+            self.assertIn("仅管理员", forbidden.exception.detail)
+        with use_user(admin):
+            self.assertEqual(require_admin("上传共享文档").id, admin.id)
 
     def test_http_middleware_protects_business_routes_and_keeps_cors(self) -> None:
         admin = self.create_admin()
